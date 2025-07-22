@@ -1,0 +1,21 @@
+
+# ignore .env
+.env
+
+# ignore .next
+.next/
+
+# ignore .next/cache
+.next/cache/
+
+# ignore .next/server
+# ignore  modules
+node_modules/
+
+# ignore .next/server/chunks
+.next/server/chunks/
+
+# ignore .next/server/pages
+.next/server/pages/
+
+# ignore .next/server/app
