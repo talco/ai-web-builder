@@ -16,9 +16,20 @@ interface EditorProps {
 }
 
 // Function to generate preview ID and store data in sessionStorage
-function generatePreviewId(jsonText: string): string {
-  const previewId = `preview-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-  console.log(`🔗 [generatePreviewId] Generated preview ID: ${previewId}`);
+function generatePreviewId(jsonText: string, lastPreviewIdRef: React.MutableRefObject<string | null>): string {
+  // Prevent rapid generation - only generate new ID if enough time has passed
+  const now = Date.now();
+  const lastTimestamp = lastPreviewIdRef.current ? parseInt(lastPreviewIdRef.current.split('-')[1]) : 0;
+  
+  if (now - lastTimestamp < 1000) { // Debounce for 1 second
+    console.log(`⏸️ [generatePreviewId] Debouncing - reusing last preview ID`);
+    return lastPreviewIdRef.current || `preview-${now}-fallback`;
+  }
+  
+  const previewId = `preview-${now}-${Math.random().toString(36).substr(2, 9)}`;
+  lastPreviewIdRef.current = previewId;
+  
+  console.log(`🔗 [generatePreviewId] Generated new preview ID: ${previewId}`);
   console.log(`   - JSON length: ${jsonText.length} characters`);
   
   if (typeof window !== 'undefined') {
@@ -74,6 +85,7 @@ export default function Editor({ initial, initialPrompt }: EditorProps) {
   });
   const chatEndRef = useRef<HTMLDivElement>(null);
   const initialProcessedRef = useRef<string | null>(null); // Track which initial prompt was processed
+  const lastPreviewIdRef = useRef<string | null>(null); // Track last preview ID to prevent rapid generation
 
   // Auto-scroll to bottom of chat
   useEffect(() => {
@@ -435,7 +447,7 @@ export default function Editor({ initial, initialPrompt }: EditorProps) {
 
       {/* Right panel: live preview */}
       <iframe
-                        src={`/preview?id=${generatePreviewId(jsonText)}`}
+                        src={`/preview?id=${generatePreviewId(jsonText, lastPreviewIdRef)}`}
         className="w-1/2 h-full border-0"
       />
     </div>

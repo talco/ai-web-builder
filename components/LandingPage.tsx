@@ -1,32 +1,66 @@
 "use client";
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import { LoginButton } from "@/components/LoginButton";
+import { SetupDiagnostic } from "@/components/SetupDiagnostic";
+import { ManualRedirectButton } from "@/components/ManualRedirectButton";
+import { AuthDebugPanel } from "@/components/AuthDebugPanel";
+import { useRouter } from "next/navigation";
 
-interface LandingPageProps {
-  onStart: (description: string) => void;
-}
-
-export default function LandingPage({ onStart }: LandingPageProps) {
+export default function LandingPage() {
+  const { user, loading: authLoading } = useAuth();
+  const router = useRouter();
   const [description, setDescription] = useState("");
-  const [loading, setLoading] = useState(false);
+  const redirectAttemptedRef = useRef(false);
 
-  const handleStart = () => {
-    if (!description.trim()) {
-      alert("Please describe your website idea first!");
+  console.log('🏠 [LandingPage] Rendering landing page');
+  console.log('   - User:', user?.email || 'Not authenticated');
+  console.log('   - Auth loading:', authLoading);
+
+  // Redirect to editor if user is already authenticated
+  useEffect(() => {
+    // Only attempt redirect once
+    if (redirectAttemptedRef.current) {
       return;
     }
-    
-    setLoading(true);
-    // Small delay for better UX
-    setTimeout(() => {
-      onStart(description);
-    }, 500);
-  };
 
-  const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && e.ctrlKey) {
-      handleStart();
+    console.log('🔄 [LandingPage] Redirect effect triggered');
+    console.log('   - authLoading:', authLoading);
+    console.log('   - user:', user?.email || 'None');
+    
+    if (!authLoading && user) {
+      console.log('✅ [LandingPage] User already authenticated, redirecting to editor');
+      redirectAttemptedRef.current = true;
+      router.push('/editor');
     }
-  };
+  }, [user, authLoading, router]);
+
+  // Show loading while checking authentication
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-12 h-12 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // If user is authenticated, show redirecting message
+  if (user) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
+        <div className="text-center">
+          <p className="text-gray-600 mb-4">Redirecting to editor...</p>
+          <div className="w-8 h-8 border-2 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto"></div>
+          <ManualRedirectButton />
+        </div>
+      </div>
+    );
+  }
+
+
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
@@ -59,34 +93,28 @@ export default function LandingPage({ onStart }: LandingPageProps) {
                 id="description"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                onKeyDown={handleKeyPress}
                 placeholder="Example: I run a small bakery in downtown. I want a website to showcase our fresh breads, allow online orders, and share our story. The style should be warm and artisanal..."
                 className="w-full h-32 p-4 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
-                disabled={loading}
               />
             </div>
 
-            <div className="flex items-center justify-between">
-              <div className="text-sm text-gray-500">
-                <span className="hidden sm:inline">Press Ctrl+Enter to start building, or</span>
+            <div className="mt-6 pt-6 border-t border-gray-200">
+              <div className="text-center mb-4">
+                <p className="text-sm text-gray-600 mb-2">
+                  Ready to start building? Sign in to continue
+                </p>
+                <p className="text-xs text-gray-500">
+                  Your website idea will be waiting for you in the editor
+                </p>
               </div>
-              <button
-                onClick={handleStart}
-                disabled={loading || !description.trim()}
-                className="px-6 py-3 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              >
-                {loading ? (
-                  <span className="flex items-center">
-                    <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    Starting...
-                  </span>
-                ) : (
-                  "Start Building"
-                )}
-              </button>
+              
+              <LoginButton className="w-full" />
+              
+              <div className="mt-4 text-center">
+                <p className="text-xs text-gray-500">
+                  By signing in, you agree to our Terms of Service and Privacy Policy
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -119,7 +147,6 @@ export default function LandingPage({ onStart }: LandingPageProps) {
                 key={index}
                 onClick={() => setDescription(example.description)}
                 className="text-left p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
-                disabled={loading}
               >
                 <h4 className="font-medium text-gray-800 mb-1">{example.title}</h4>
                 <p className="text-sm text-gray-600">{example.description}</p>
@@ -128,10 +155,21 @@ export default function LandingPage({ onStart }: LandingPageProps) {
           </div>
         </div>
 
+        {/* Manual Redirect for Authenticated Users */}
+        <ManualRedirectButton />
+
+        {/* Setup Diagnostic */}
+        <div className="mt-8">
+          <SetupDiagnostic />
+        </div>
+
         {/* Footer */}
         <div className="text-center mt-8 text-sm text-gray-500">
           Powered by AI • Built with Next.js & Tailwind CSS
         </div>
+
+        {/* Debug Panel */}
+        <AuthDebugPanel />
       </div>
     </div>
   );

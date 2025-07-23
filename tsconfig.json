@@ -28,7 +28,8 @@
       "@schemas/*": [
         "components/schemas/*"
       ],
-      "@/*": ["*"],
+      "@supabase/*": ["node_modules/@supabase/*"],
+      "@/*": ["*"]
     },
     "incremental": true,
     "plugins": [

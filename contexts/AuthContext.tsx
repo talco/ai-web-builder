@@ -1,0 +1,264 @@
+"use client";
+import { createContext, useContext, useEffect, useState, useRef } from 'react'
+import { createClient } from '@/lib/supabase'
+import type { Profile } from '@/lib/supabase'
+
+// Define minimal types we need
+interface User {
+  id: string
+  email?: string
+  user_metadata?: any
+}
+
+interface AuthContextType {
+  user: User | null
+  profile: Profile | null
+  loading: boolean
+  signInWithGoogle: () => Promise<void>
+  signOut: () => Promise<void>
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined)
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<User | null>(null)
+  const [profile, setProfile] = useState<Profile | null>(null)
+  const [loading, setLoading] = useState(true)
+  const initializedRef = useRef(false)
+  const supabase = createClient()
+
+  useEffect(() => {
+    if (initializedRef.current) {
+      console.log('⏭️ [AuthContext] Already initialized, skipping')
+      return
+    }
+    
+    console.log('🔐 [AuthContext] Initializing auth state')
+    initializedRef.current = true
+    
+    // Handle OAuth callback fragments in URL
+    const handleAuthCallback = async () => {
+      const hash = window.location.hash
+      if (hash && hash.includes('access_token')) {
+        console.log('🔗 [AuthContext] Found OAuth tokens in URL fragment')
+        
+        try {
+          const { data, error } = await supabase.auth.getSession()
+          if (error) throw error
+          
+          if (data.session) {
+            console.log('✅ [AuthContext] Session established from URL fragment')
+            // Clear the hash from URL
+            window.history.replaceState({}, document.title, window.location.pathname)
+            // Redirect to editor
+            window.location.href = '/editor'
+            return
+          }
+        } catch (error) {
+          console.error('❌ [AuthContext] Error processing OAuth callback:', error)
+        }
+      }
+    }
+
+    // Get initial session
+    const getInitialSession = async () => {
+      try {
+        // First check for OAuth callback
+        await handleAuthCallback()
+        
+        const { data: { session }, error } = await supabase.auth.getSession()
+        
+        if (error) {
+          console.error('❌ [AuthContext] Error getting session:', error)
+          setLoading(false)
+          return
+        }
+
+        console.log('📱 [AuthContext] Initial session:', session?.user?.email || 'No user')
+        setUser(session?.user ?? null)
+        
+        // Set loading to false IMMEDIATELY
+        console.log('✅ [AuthContext] Setting initial loading to false')
+        setLoading(false)
+        
+        // Create a minimal profile from user metadata if session exists
+        if (session?.user) {
+          console.log('👤 [AuthContext] Creating minimal profile from session')
+          setProfile({
+            id: session.user.id,
+            email: session.user.email || '',
+            full_name: session.user.user_metadata?.full_name || null,
+            avatar_url: session.user.user_metadata?.avatar_url || null,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          })
+        }
+      } catch (error) {
+        console.error('❌ [AuthContext] Error in getInitialSession:', error)
+        setLoading(false)
+      }
+    }
+
+    getInitialSession()
+
+    // Listen for auth changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (event: string, session: any) => {
+        console.log('🔄 [AuthContext] Auth state changed:', event, session?.user?.email || 'No user')
+        
+        setUser(session?.user ?? null)
+        
+        // Handle profile updates
+        if (session?.user) {
+          console.log('👤 [AuthContext] Updating profile from auth state change')
+          setProfile({
+            id: session.user.id,
+            email: session.user.email || '',
+            full_name: session.user.user_metadata?.full_name || null,
+            avatar_url: session.user.user_metadata?.avatar_url || null,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          })
+        } else {
+          setProfile(null)
+        }
+      }
+    )
+
+    return () => {
+      console.log('🧹 [AuthContext] Cleaning up auth subscription')
+      subscription.unsubscribe()
+      // DON'T reset initializedRef here - this was causing the infinite loop
+    }
+  }, []) // Empty dependency array - only run once
+
+  const fetchProfile = async (userId: string) => {
+    try {
+      console.log('👤 [AuthContext] Fetching profile for user:', userId)
+      
+      // Add timeout to prevent hanging
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Profile fetch timeout')), 5000)
+      );
+      
+      const fetchPromise = supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .single();
+      
+      const { data, error } = await Promise.race([fetchPromise, timeoutPromise]) as any;
+
+      if (error) {
+        // If profile doesn't exist, create one
+        if (error.code === 'PGRST116' || error.message === 'Profile fetch timeout') {
+          console.log('📝 [AuthContext] Profile not found or timeout, skipping profile creation for now')
+          setProfile(null)
+        } else {
+          console.error('❌ [AuthContext] Error fetching profile:', error)
+          setProfile(null)
+        }
+        return
+      }
+
+      console.log('✅ [AuthContext] Profile loaded:', data?.email || 'No email')
+      setProfile(data)
+    } catch (error) {
+      console.error('❌ [AuthContext] Unexpected error fetching profile:', error)
+      // Don't let profile errors block authentication
+      setProfile(null)
+    }
+  }
+
+  const createProfile = async (userId: string) => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser()
+      
+      if (!user) return
+
+      const newProfile: Omit<Profile, 'created_at' | 'updated_at'> = {
+        id: userId,
+        email: user.email || '',
+        full_name: user.user_metadata?.full_name || null,
+        avatar_url: user.user_metadata?.avatar_url || null,
+      }
+
+      const { data, error } = await supabase
+        .from('profiles')
+        .insert([newProfile])
+        .select()
+        .single()
+
+      if (error) {
+        console.error('❌ [AuthContext] Error creating profile:', error)
+        return
+      }
+
+      console.log('✅ [AuthContext] Profile created:', data.email)
+      setProfile(data)
+    } catch (error) {
+      console.error('❌ [AuthContext] Unexpected error creating profile:', error)
+    }
+  }
+
+  const signInWithGoogle = async () => {
+    try {
+      console.log('🚀 [AuthContext] Starting Google sign in')
+      
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/callback`
+        }
+      })
+
+      if (error) {
+        console.error('❌ [AuthContext] Error signing in with Google:', error)
+        throw error
+      }
+    } catch (error) {
+      console.error('❌ [AuthContext] Unexpected error during Google sign in:', error)
+      throw error
+    }
+  }
+
+  const signOut = async () => {
+    try {
+      console.log('👋 [AuthContext] Signing out')
+      
+      const { error } = await supabase.auth.signOut()
+      
+      if (error) {
+        console.error('❌ [AuthContext] Error signing out:', error)
+        throw error
+      }
+      
+      console.log('✅ [AuthContext] Signed out successfully')
+    } catch (error) {
+      console.error('❌ [AuthContext] Unexpected error during sign out:', error)
+      throw error
+    }
+  }
+
+  const value = {
+    user,
+    profile,
+    loading,
+    signInWithGoogle,
+    signOut,
+  }
+
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+    </AuthContext.Provider>
+  )
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext)
+  if (context === undefined) {
+    throw new Error('useAuth must be used within an AuthProvider')
+  }
+  return context
+} 
