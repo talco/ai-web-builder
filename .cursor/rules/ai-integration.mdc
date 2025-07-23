@@ -1,0 +1,330 @@
+---
+globs: app/api/generate/*,app/api/**/tools/*,packages/core/templateActions.ts
+---
+
+# AI Integration Patterns
+
+## 🧠 LangChain Architecture
+
+### **AI Agent Structure**
+```typescript
+// Core pattern for AI routes
+export async function POST(req: NextRequest) {
+  try {
+    // 1. Parse and validate input
+    const { prompt, context } = await req.json();
+    const validatedInput = InputSchema.parse({ prompt, context });
+    
+    // 2. Initialize LangChain components
+    const llm = new ChatOpenAI({
+      modelName: "gpt-4o-mini",
+      temperature: 0.7,
+    });
+    
+    // 3. Build context-aware messages
+    const messages = buildMessages(validatedInput);
+    
+    // 4. Execute with tools if needed
+    const response = await llm.invoke(messages);
+    
+    // 5. Validate and return structured output
+    return NextResponse.json(OutputSchema.parse(response));
+    
+  } catch (error) {
+    return handleAIError(error);
+  }
+}
+```
+
+### **Tool Creation Pattern**
+```typescript
+import { tool } from "@langchain/core/tools";
+import { z } from "zod";
+
+export const websiteAnalysisTool = tool(
+  async ({ websiteData, analysisType }) => {
+    // Tool implementation
+    return {
+      suggestions: [],
+      confidence: 0.85,
+      reasoning: "Analysis explanation"
+    };
+  },
+  {
+    name: "analyze_website",
+    description: "Analyze website structure and provide improvement suggestions",
+    schema: z.object({
+      websiteData: z.any(),
+      analysisType: z.enum(["seo", "design", "content", "performance"])
+    })
+  }
+);
+```
+
+## 🎯 Intent Recognition Patterns
+
+### **User Intent Classification**
+```typescript
+function analyzeUserIntent(prompt: string, context: any): IntentType {
+  const patterns = {
+    newWebsite: [
+      /\b(create|build|make|design).*\b(website|site|page)\b/i,
+      /\b(portfolio|business|restaurant|blog)\b/i,
+      /\b(showcase|display|feature)\b.*\b(work|services|products)\b/i
+    ],
+    modifyContent: [
+      /\b(change|update|modify|edit|replace)\b/i,
+      /\b(headline|title|text|content)\b/i
+    ],
+    addFeatures: [
+      /\b(add|include|insert)\b.*\b(section|block|feature)\b/i,
+      /\b(contact|gallery|testimonials|team)\b/i
+    ]
+  };
+  
+  // Pattern matching logic
+  for (const [intent, patterns] of Object.entries(patterns)) {
+    if (patterns.some(pattern => pattern.test(prompt))) {
+      return intent as IntentType;
+    }
+  }
+  
+  return 'conversation';
+}
+```
+
+### **Context-Aware Responses**
+```typescript
+// Always consider current website state
+function buildContextualPrompt(userInput: string, currentWebsite: any): string {
+  const context = `
+Current website: ${JSON.stringify(currentWebsite, null, 2)}
+Available templates: ${getAvailableTemplates().join(', ')}
+User's request: ${userInput}
+  `;
+  
+  return context;
+}
+```
+
+## 🔧 Tool Integration Best Practices
+
+### **Template-Specific Tools**
+```typescript
+// Reference template actions
+import { getTemplateActions, executeTemplateAction } from "@core/templateActions";
+
+export const templateActionTool = tool(
+  async ({ templateType, actionName, parameters }) => {
+    const actions = getTemplateActions(templateType);
+    const action = actions[actionName];
+    
+    if (!action) {
+      throw new Error(`Action ${actionName} not available for ${templateType}`);
+    }
+    
+    // Validate parameters against action schema
+    const validParams = action.schema.parse(parameters);
+    
+    // Execute the action
+    return await executeTemplateAction(templateType, actionName, validParams);
+  },
+  {
+    name: "execute_template_action",
+    description: "Execute template-specific AI actions",
+    schema: TemplateActionSchema
+  }
+);
+```
+
+### **Multi-Tool Orchestration**
+```typescript
+// Combine multiple tools for complex tasks
+const aiTools = [
+  websiteAnalysisTool,
+  contentGenerationTool, 
+  imageOptimizationTool,
+  templateActionTool
+];
+
+// Use tools in sequence or parallel as needed
+async function processComplexRequest(prompt: string) {
+  // 1. Analyze current website
+  const analysis = await websiteAnalysisTool.invoke({...});
+  
+  // 2. Generate content based on analysis
+  const content = await contentGenerationTool.invoke({...});
+  
+  // 3. Optimize any images
+  const optimized = await imageOptimizationTool.invoke({...});
+  
+  return { analysis, content, optimized };
+}
+```
+
+## 📊 Response Validation
+
+### **Structured Output Schemas**
+```typescript
+// Always validate AI responses
+const BlueprintResponseSchema = z.object({
+  project: ProjectSchema.optional(),
+  message: z.string(),
+  suggestions: z.array(z.string()).optional(),
+  confidence: z.number().min(0).max(1).optional()
+});
+
+// Graceful error handling
+try {
+  const validatedResponse = BlueprintResponseSchema.parse(aiResponse);
+  return NextResponse.json(validatedResponse);
+} catch (validationError) {
+  console.error("AI response validation failed:", validationError);
+  return NextResponse.json({
+    message: "I need to rethink that response. Could you try rephrasing your request?",
+    error: "validation_failed"
+  });
+}
+```
+
+### **Fallback Strategies**
+```typescript
+// Multiple fallback levels
+async function generateWithFallbacks(prompt: string): Promise<Response> {
+  try {
+    // Primary: Advanced AI generation
+    return await generateWithAdvancedAI(prompt);
+  } catch (error) {
+    try {
+      // Fallback 1: Simplified generation
+      return await generateWithBasicAI(prompt);
+    } catch (fallbackError) {
+      // Fallback 2: Template-based generation
+      return generateFromTemplate(prompt);
+    }
+  }
+}
+```
+
+## 🎨 Content Generation Guidelines
+
+### **Business-Aware Content**
+```typescript
+// Tailor content to business type
+function generateBusinessContent(businessType: string, template: string) {
+  const contentStrategies = {
+    portfolio: {
+      tone: "creative, professional",
+      focus: "visual work, artistic vision",
+      cta: "View Portfolio", "Get In Touch"
+    },
+    restaurant: {
+      tone: "warm, inviting", 
+      focus: "food quality, atmosphere",
+      cta: "Make Reservation", "Order Now"
+    },
+    // ... more business types
+  };
+  
+  return contentStrategies[businessType] || contentStrategies.default;
+}
+```
+
+### **Realistic Sample Data**
+```typescript
+// Generate contextual, realistic content
+const sampleData = {
+  designer: {
+    name: "Alex Morgan",
+    title: "Creative Designer", 
+    portfolio: [
+      {
+        title: "Brand Identity for Tech Startup",
+        description: "Complete visual identity including logo, color palette, and typography system",
+        imageUrl: "https://images.unsplash.com/photo-1611224923853-80b023f02d71"
+      }
+    ]
+  }
+};
+```
+
+## ⚡ Performance Optimization
+
+### **Streaming Responses**
+```typescript
+// For long-running AI operations
+export async function POST(req: NextRequest) {
+  const encoder = new TextEncoder();
+  
+  const stream = new ReadableStream({
+    async start(controller) {
+      try {
+        // Stream AI response in chunks
+        const aiStream = await llm.stream(messages);
+        
+        for await (const chunk of aiStream) {
+          controller.enqueue(encoder.encode(chunk.content));
+        }
+        
+        controller.close();
+      } catch (error) {
+        controller.error(error);
+      }
+    }
+  });
+  
+  return new Response(stream, {
+    headers: { "Content-Type": "text/plain" }
+  });
+}
+```
+
+### **Caching Strategies**
+```typescript
+// Cache common AI responses
+const responseCache = new Map<string, any>();
+
+async function getCachedOrGenerate(key: string, generator: () => Promise<any>) {
+  if (responseCache.has(key)) {
+    return responseCache.get(key);
+  }
+  
+  const result = await generator();
+  responseCache.set(key, result);
+  return result;
+}
+```
+
+## 🚨 Error Handling
+
+### **AI-Specific Error Types**
+```typescript
+class AIGenerationError extends Error {
+  constructor(
+    message: string,
+    public readonly context: any,
+    public readonly retryable: boolean = true
+  ) {
+    super(message);
+    this.name = "AIGenerationError";
+  }
+}
+
+// Graceful error responses
+function handleAIError(error: unknown): NextResponse {
+  if (error instanceof AIGenerationError) {
+    return NextResponse.json({
+      message: "I'm having trouble with that request. Could you try rephrasing it?",
+      error: "ai_generation_failed",
+      retryable: error.retryable
+    });
+  }
+  
+  // Generic fallback
+  return NextResponse.json({
+    message: "Something went wrong. Please try again.",
+    error: "unknown_error"
+  });
+}
+```
+

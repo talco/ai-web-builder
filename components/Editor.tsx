@@ -15,7 +15,33 @@ interface EditorProps {
   initialPrompt?: string;
 }
 
+// Function to generate preview ID and store data in sessionStorage
+function generatePreviewId(jsonText: string): string {
+  const previewId = `preview-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+  console.log(`🔗 [generatePreviewId] Generated preview ID: ${previewId}`);
+  console.log(`   - JSON length: ${jsonText.length} characters`);
+  
+  if (typeof window !== 'undefined') {
+    // Clean up old preview data (keep only last 5)
+    const keys = Object.keys(sessionStorage).filter(key => key.startsWith('preview-'));
+    if (keys.length > 5) {
+      const toDelete = keys.sort().slice(0, keys.length - 5);
+      console.log(`🧹 [generatePreviewId] Cleaning up ${toDelete.length} old preview(s)`);
+      toDelete.forEach(key => {
+        sessionStorage.removeItem(key);
+      });
+    }
+    sessionStorage.setItem(previewId, jsonText);
+    console.log(`💾 [generatePreviewId] Stored data in sessionStorage`);
+  }
+  return previewId;
+}
+
 export default function Editor({ initial, initialPrompt }: EditorProps) {
+  console.log(`🚀 [Editor] Component render - initialPrompt: "${initialPrompt}"`);
+  console.log(`   - Initial project title: ${initial.title}`);
+  console.log(`   - Timestamp: ${new Date().toISOString()}`);
+
   const [currentMessage, setCurrentMessage] = useState("");
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>([
     {
@@ -27,36 +53,126 @@ export default function Editor({ initial, initialPrompt }: EditorProps) {
       timestamp: new Date()
     }
   ]);
-  const [jsonText, setJsonText] = useState(JSON.stringify(initial, null, 2));
-  const [project, setProject] = useState<Project>(initial);
+  const [jsonText, setJsonText] = useState(() => {
+    const json = JSON.stringify(initial, null, 2);
+    console.log(`📄 [Editor] Initial jsonText set, length: ${json.length}`);
+    return json;
+  });
+  const [project, setProject] = useState<Project>(() => {
+    console.log(`🏗️ [Editor] Initial project set:`, initial.title);
+    return initial;
+  });
   const [loading, setLoading] = useState(false);
   const [showJson, setShowJson] = useState(false);
-  const [hasProcessedInitialPrompt, setHasProcessedInitialPrompt] = useState(false);
+  const [hasProcessedInitialPrompt, setHasProcessedInitialPrompt] = useState(() => {
+    console.log(`✅ [Editor] hasProcessedInitialPrompt initialized: false`);
+    return false;
+  });
+  const [isProcessingInitial, setIsProcessingInitial] = useState(() => {
+    console.log(`⏳ [Editor] isProcessingInitial initialized: false`);
+    return false;
+  });
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const initialProcessedRef = useRef<string | null>(null); // Track which initial prompt was processed
 
   // Auto-scroll to bottom of chat
   useEffect(() => {
+    console.log(`📜 [Editor] Chat history updated, length: ${chatHistory.length}`);
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [chatHistory]);
 
   // Process initial prompt when component mounts
   useEffect(() => {
-    if (initialPrompt && !hasProcessedInitialPrompt) {
+    console.log(`🔄 [Editor] Initial prompt effect triggered`);
+    console.log(`   - initialPrompt: "${initialPrompt}"`);
+    console.log(`   - initialProcessedRef.current: "${initialProcessedRef.current}"`);
+    console.log(`   - isProcessingInitial: ${isProcessingInitial}`);
+    
+    // Check if this exact prompt has already been processed
+    if (initialPrompt && 
+        initialPrompt !== initialProcessedRef.current && 
+        !isProcessingInitial) {
+      
+      console.log(`🎯 [Editor] Processing initial prompt: "${initialPrompt}"`);
+      
+      setIsProcessingInitial(true);
       setHasProcessedInitialPrompt(true);
-      // Add user message to history
+      initialProcessedRef.current = initialPrompt;
+      
+      // Create unique message with timestamp and random component
       const userMessage: ChatMessage = {
-        id: "initial-user",
-        role: "user",
+        id: `initial-user-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        role: "user", 
         content: initialPrompt,
         timestamp: new Date()
       };
       
-      setChatHistory(prev => [...prev, userMessage]);
+      console.log(`💬 [Editor] Created user message with ID: ${userMessage.id}`);
       
-      // Send to AI automatically
-      processMessage(initialPrompt, [...chatHistory, userMessage]);
+      // Update chat history with existence check inside the setter
+      setChatHistory(prev => {
+        console.log(`📝 [Editor] Setting chat history, current length: ${prev.length}`);
+        
+        // Check if this prompt already exists in current history
+        const exists = prev.some(msg => 
+          msg.role === "user" && 
+          msg.content === initialPrompt && 
+          msg.id.startsWith('initial-user-')
+        );
+        
+        if (exists) {
+          console.log(`❌ [Editor] Duplicate found! Not adding message`);
+          setIsProcessingInitial(false);
+          return prev; // Don't add duplicate
+        }
+        
+        console.log(`✅ [Editor] Adding message to history`);
+        const newHistory = [...prev, userMessage];
+        
+        // Process message asynchronously to avoid race conditions
+        setTimeout(() => {
+          console.log(`🤖 [Editor] Starting AI processing for: "${initialPrompt}"`);
+          processMessage(initialPrompt, newHistory);
+          setIsProcessingInitial(false);
+        }, 0);
+        
+        return newHistory;
+      });
+    } else {
+      console.log(`⏭️ [Editor] Skipping initial prompt processing`);
+      if (!initialPrompt) console.log(`   - No initial prompt`);
+      if (initialPrompt === initialProcessedRef.current) console.log(`   - Already processed this prompt`);
+      if (isProcessingInitial) console.log(`   - Already processing`);
     }
-  }, [initialPrompt, hasProcessedInitialPrompt]);
+  }, [initialPrompt, isProcessingInitial]);
+
+  // Cleanup ref when component unmounts or initialPrompt changes
+  useEffect(() => {
+    return () => {
+      if (initialProcessedRef.current !== initialPrompt) {
+        console.log(`🧹 [Editor] Cleaning up initialProcessedRef`);
+        initialProcessedRef.current = null;
+      }
+    };
+  }, [initialPrompt]);
+
+  // Debug: Track when project changes
+  useEffect(() => {
+    console.log(`🏗️ [Editor] Project state updated: ${project.title}`);
+  }, [project]);
+
+  // Debug: Track when jsonText changes
+  useEffect(() => {
+    console.log(`📄 [Editor] JSON text state updated, length: ${jsonText.length}`);
+  }, [jsonText]);
+
+  // Debug: Track component mount/unmount (helps identify HMR)
+  useEffect(() => {
+    console.log(`🎬 [Editor] Component mounted`);
+    return () => {
+      console.log(`🎬 [Editor] Component unmounting`);
+    };
+  }, []);
 
   // Send message to AI
   async function sendMessage() {
@@ -78,9 +194,16 @@ export default function Editor({ initial, initialPrompt }: EditorProps) {
 
   // Process message (separated for reuse with initial prompt)
   async function processMessage(messageContent: string, currentChatHistory: ChatMessage[]) {
+    console.log(`🚀 [processMessage] Starting AI request`);
+    console.log(`   - Message: "${messageContent}"`);
+    console.log(`   - Chat history length: ${currentChatHistory.length}`);
+    console.log(`   - Current project: ${project.title}`);
+    
     setLoading(true);
 
     try {
+      console.log(`📡 [processMessage] Making API request to /api/generate/blueprint`);
+      
       const res = await fetch("/api/generate/blueprint", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -94,11 +217,14 @@ export default function Editor({ initial, initialPrompt }: EditorProps) {
       if (!res.ok) throw new Error(await res.text());
       const response = await res.json();
       
+      console.log(`📥 [processMessage] Received API response:`, response);
+      
       let aiMessage: ChatMessage;
       let newProject: Project;
       
       if (response.message) {
         // AI sent a conversational response
+        console.log(`💬 [processMessage] Conversational response: "${response.message}"`);
         aiMessage = {
           id: (Date.now() + 1).toString(),
           role: "assistant",
@@ -108,6 +234,7 @@ export default function Editor({ initial, initialPrompt }: EditorProps) {
         newProject = response.project || project;
       } else {
         // AI sent a new project directly
+        console.log(`🏗️ [processMessage] New project received: "${response.title}"`);
         newProject = response;
         aiMessage = {
           id: (Date.now() + 1).toString(),
@@ -117,20 +244,38 @@ export default function Editor({ initial, initialPrompt }: EditorProps) {
         };
       }
 
-      setProject(newProject);
-      setJsonText(JSON.stringify(newProject, null, 2));
-      setChatHistory([...currentChatHistory, aiMessage]);
+      console.log(`💾 [processMessage] Updating project and chat history`);
+      console.log(`   - New project title: ${newProject.title}`);
+      console.log(`   - AI message ID: ${aiMessage.id}`);
+
+      setProject(prev => {
+        console.log(`🏗️ [setState] Project changing from "${prev.title}" to "${newProject.title}"`);
+        return newProject;
+      });
+      
+      const newJsonText = JSON.stringify(newProject, null, 2);
+      setJsonText(prev => {
+        console.log(`📄 [setState] JSON text changing, length: ${prev.length} -> ${newJsonText.length}`);
+        return newJsonText;
+      });
+      
+      setChatHistory(prev => {
+        console.log(`📜 [setState] Chat history changing, length: ${prev.length} -> ${[...currentChatHistory, aiMessage].length}`);
+        return [...currentChatHistory, aiMessage];
+      });
       
     } catch (err: any) {
-      console.error(err);
+      console.error(`❌ [processMessage] Error:`, err);
       const errorMessage: ChatMessage = {
         id: (Date.now() + 1).toString(),
         role: "assistant",
         content: `Sorry, I encountered an error: ${err.message}. Please try again.`,
         timestamp: new Date()
       };
+      console.log(`💬 [processMessage] Adding error message: ${errorMessage.id}`);
       setChatHistory([...currentChatHistory, errorMessage]);
     } finally {
+      console.log(`🏁 [processMessage] Setting loading to false`);
       setLoading(false);
     }
   }
@@ -290,7 +435,7 @@ export default function Editor({ initial, initialPrompt }: EditorProps) {
 
       {/* Right panel: live preview */}
       <iframe
-        src={`/preview?state=${encodeURIComponent(jsonText)}`}
+                        src={`/preview?id=${generatePreviewId(jsonText)}`}
         className="w-1/2 h-full border-0"
       />
     </div>

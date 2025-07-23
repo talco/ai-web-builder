@@ -1,0 +1,194 @@
+---
+globs: components/blocks/*,components/schemas/*,packages/core/templateActions.ts
+---
+
+# Template Development Standards
+
+## 🧩 Template Creation Workflow
+
+### **1. Define User Need**
+Before creating a template, identify:
+- **Target Audience**: Who will use this template?
+- **Business Context**: What industry/use case does it serve?
+- **Content Requirements**: What data does it need?
+- **Visual Variations**: What layouts should be supported?
+
+### **2. Template Structure Requirements**
+
+#### **Zod Schema** (`components/schemas/`)
+```typescript
+export const TemplateNameSchema = z.object({
+  // Core content (always required)
+  title: z.string().min(1, "Title is required"),
+  
+  // Optional content with defaults
+  description: z.string().optional(),
+  
+  // Complex nested data
+  items: z.array(z.object({
+    heading: z.string(),
+    text: z.string(),
+    imageUrl: z.string().url().optional(),
+  })).min(1),
+  
+  // Enums for controlled values
+  layout: z.enum(["grid", "list", "carousel"]).default("grid")
+});
+```
+
+#### **React Component** (`components/blocks/`)
+```typescript
+"use client"; // Only if using hooks/interactions
+
+import { cn } from "@/lib/utils";
+import { colorSchemas, applyColorVariant } from "@core/colorSchemas";
+
+interface TemplateNameProps {
+  data: z.infer<typeof TemplateNameSchema>;
+  variant?: "light" | "dark" | "brand";
+  theme?: ColorSchema;
+}
+
+export function TemplateName({ data, variant = "light", theme }: TemplateNameProps) {
+  // Apply color variant
+  const colors = theme ? applyColorVariant(theme, variant) : {};
+  
+  // Component implementation
+}
+```
+
+## 🎨 Design System Guidelines
+
+### **Layout Variants**
+Every template should support multiple layouts:
+- **Grid**: Organized in columns
+- **List**: Vertical stacking
+- **Carousel**: Horizontal scrolling
+- **Masonry**: Pinterest-style (for images)
+
+### **Color Variants**
+- **Light**: Default, clean background
+- **Dark**: Dark theme with light text
+- **Brand**: Uses primary brand colors
+- **Minimal**: Reduced color, emphasis on typography
+
+### **Responsive Design**
+```typescript
+// Always include responsive classes
+<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+  {/* Mobile: 1 col, Tablet: 2 cols, Desktop: 3 cols */}
+</div>
+```
+
+## 🤖 AI Action Integration
+
+### **Template Actions Declaration**
+Each template should declare its AI capabilities in [packages/core/templateActions.ts](mdc:packages/core/templateActions.ts):
+
+```typescript
+export const TEMPLATE_NAME_ACTIONS: TemplateActionDeclaration = {
+  templateType: "TEMPLATE_NAME",
+  capabilities: {
+    canGenerateContent: true,
+    canOptimizeImages: true,
+    canSuggestLayout: true,
+    canPersonalize: false
+  },
+  actions: {
+    generateContent: {
+      name: "Generate Content",
+      description: "Create sample content for this template",
+      schema: GenerateContentSchema,
+      limitations: ["Requires business context", "Max 10 items"]
+    },
+    optimizeLayout: {
+      name: "Optimize Layout", 
+      description: "Suggest optimal layout based on content",
+      schema: OptimizeLayoutSchema,
+      suggestions: ["Grid for many items", "List for detailed content"]
+    }
+  }
+};
+```
+
+## 🏗️ Component Best Practices
+
+### **Performance**
+- Use `next/image` for all images with proper `alt` text
+- Implement lazy loading for non-critical content
+- Optimize animations with `transform` and `opacity`
+
+### **Accessibility**
+```typescript
+// Semantic HTML
+<section aria-labelledby="section-title">
+  <h2 id="section-title">{data.title}</h2>
+  
+  // Keyboard navigation
+  <button
+    className="focus:ring-2 focus:ring-blue-500"
+    aria-label="Open gallery item"
+  >
+    
+  // Screen reader support
+  <img 
+    src={item.imageUrl} 
+    alt={item.description || "Gallery image"}
+    role="img"
+  />
+</section>
+```
+
+### **Error Handling**
+```typescript
+// Graceful degradation
+{data.items?.length > 0 ? (
+  data.items.map((item, index) => (
+    // Render items
+  ))
+) : (
+  <div className="text-gray-500">
+    No items to display
+  </div>
+)}
+
+// Image fallbacks
+<img 
+  src={item.imageUrl || "/placeholder.jpg"}
+  onError={(e) => {
+    e.currentTarget.src = "/placeholder.jpg";
+  }}
+/>
+```
+
+## 📱 Mobile-First Implementation
+
+### **Responsive Breakpoints**
+- **sm**: 640px+ (Large mobile)
+- **md**: 768px+ (Tablet)
+- **lg**: 1024px+ (Desktop)
+- **xl**: 1280px+ (Large desktop)
+
+### **Touch Interactions**
+```typescript
+// Proper touch targets (44px minimum)
+<button className="min-h-[44px] min-w-[44px] p-3">
+
+// Touch-friendly spacing
+<div className="space-y-4 md:space-y-6">
+```
+
+## ✅ Template Checklist
+
+Before completing a template:
+- [ ] Zod schema with proper validation
+- [ ] React component with all variants
+- [ ] Responsive design (mobile-first)
+- [ ] Accessibility features (ARIA, keyboard nav)
+- [ ] Error handling and fallbacks
+- [ ] AI action declarations
+- [ ] Performance optimizations
+- [ ] TypeScript type safety
+- [ ] Realistic sample data
+- [ ] Documentation in code comments
+

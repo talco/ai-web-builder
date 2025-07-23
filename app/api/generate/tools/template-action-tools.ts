@@ -247,7 +247,7 @@ export class ExecuteTemplateActionTool extends StructuredTool {
         changes: this.getChangeSummary(actionId, actionData)
       };
       
-    } catch (error) {
+    } catch (error: any) {
       return {
         success: false,
         errors: [`Failed to execute action: ${error.message}`]

@@ -160,13 +160,20 @@ export function getColorValue(schema: ColorSchema, path: string): string {
 
 export function applyColorVariant(
   schema: ColorSchema, 
-  variant: keyof typeof colorVariants
+  variant: string
 ): Record<string, string> {
-  const variantConfig = colorVariants[variant];
+  // Check if variant exists in colorVariants
+  const validVariant = variant in colorVariants ? variant as keyof typeof colorVariants : 'light';
+  
+  if (variant !== validVariant) {
+    console.warn(`Color variant "${variant}" not found, falling back to "light"`);
+  }
+  
+  const variantConfig = colorVariants[validVariant];
   const result: Record<string, string> = {};
   
   for (const [key, path] of Object.entries(variantConfig)) {
-    result[key] = getColorValue(schema, path);
+    result[key] = getColorValue(schema, path as string);
   }
   
   return result;

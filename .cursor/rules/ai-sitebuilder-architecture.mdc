@@ -1,0 +1,77 @@
+---
+alwaysApply: true
+---
+
+# AI Site Builder Architecture Guide
+
+## 🏗️ Core Architecture Principles
+
+### **Three-Layer System**
+1. **AI Layer** - Intent understanding, content generation, smart recommendations
+2. **Template Layer** - Reusable, configurable website components  
+3. **Rendering Layer** - Dynamic website assembly and preview
+
+### **Key Files & Structure**
+- **Entry Point**: [app/page.tsx](mdc:app/page.tsx) - Main site builder interface
+- **AI Engine**: [app/api/generate/blueprint/route.ts](mdc:app/api/generate/blueprint/route.ts) - Website generation
+- **Core Types**: [packages/core/siteModel.ts](mdc:packages/core/siteModel.ts) - Data structures
+- **Templates**: `components/blocks/` - Reusable website sections
+- **Schemas**: `components/schemas/` - Zod validation for templates
+
+## 🤖 AI-First Development
+
+### **Planning Before Coding**
+1. **Define User Intent** - What does the user want to achieve?
+2. **Map to Templates** - Which templates solve this need?
+3. **Design AI Tools** - What intelligence does AI need?
+4. **Validate with Schema** - Ensure type safety throughout
+
+### **AI Integration Patterns**
+- **LangChain** for conversation management and tool orchestration
+- **Zod** for structured data validation and type safety  
+- **Template Actions** for AI-template communication
+- **Context-Aware** AI that understands current website state
+
+## 📐 Template System Design
+
+### **Template Hierarchy**
+```
+TEMPLATE
+├── Schema (Zod validation)
+├── Component (React UI)
+├── Actions (AI capabilities)  
+└── Variants (layout/style options)
+```
+
+### **Business-Type Intelligence**
+- **Portfolio/Creative**: Focus on galleries, testimonials, visual impact
+- **Business/Corporate**: Emphasize services, team, professionalism
+- **E-commerce**: Prioritize products, checkout, trust signals
+- **Personal**: Highlight story, personality, contact
+
+## 🎨 User Experience Priorities
+
+### **Instant Gratification**
+- Generate complete, realistic websites from simple descriptions
+- Provide immediate visual feedback and previews
+- Enable real-time conversation-based editing
+
+### **Progressive Enhancement**
+- Start with working basic site
+- Layer on advanced features through AI suggestions
+- Maintain user control while providing intelligent automation
+
+## 🔧 Development Standards
+
+### **Always Consider**
+- **Mobile-first** responsive design
+- **Accessibility** standards (WCAG)
+- **Performance** - optimize images, lazy loading
+- **SEO** - semantic HTML, meta tags, structured data
+- **Type Safety** - Zod schemas for all data flows
+
+### **Code Quality**
+- Prefer composition over inheritance
+- Use server components when possible
+- Implement proper error boundaries
+- Follow Next.js 14 app router patterns

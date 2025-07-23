@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from "react";
+import React, { useState, useMemo, useCallback } from "react";
 import { GalleryData } from "@schemas/GALLERY";
 import { colorSchemas, applyColorVariant } from "@core/colorSchemas";
 
@@ -36,8 +36,8 @@ export default function Gallery({ data, variant = "light", colorOverrides = {} }
     loose: "gap-8"
   };
 
-  // Generate image styles
-  const getImageStyles = (image: any) => {
+  // Memoized image styles function
+  const getImageStyles = useCallback((image: any) => {
     const styles: React.CSSProperties = {};
     if (image.effects) {
       if (image.effects.blur) styles.filter = `blur(${image.effects.blur}px)`;
@@ -46,40 +46,40 @@ export default function Gallery({ data, variant = "light", colorOverrides = {} }
       if (image.effects.grayscale) styles.filter = `${styles.filter || ''} grayscale(100%)`;
     }
     return styles;
-  };
+  }, []);
 
-  // Navigation functions for carousel
-  const nextSlide = () => {
+  // Memoized navigation functions for carousel
+  const nextSlide = useCallback(() => {
     setCurrentIndex((prev) => (prev + 1) % images.length);
-  };
+  }, [images.length]);
 
-  const prevSlide = () => {
+  const prevSlide = useCallback(() => {
     setCurrentIndex((prev) => (prev - 1 + images.length) % images.length);
-  };
+  }, [images.length]);
 
-  // Lightbox functions
-  const openLightbox = (index: number) => {
+  // Memoized lightbox functions
+  const openLightbox = useCallback((index: number) => {
     setSelectedImage(index);
-  };
+  }, []);
 
-  const closeLightbox = () => {
+  const closeLightbox = useCallback(() => {
     setSelectedImage(null);
-  };
+  }, []);
 
-  const nextLightbox = () => {
+  const nextLightbox = useCallback(() => {
     if (selectedImage !== null) {
       setSelectedImage((selectedImage + 1) % images.length);
     }
-  };
+  }, [selectedImage, images.length]);
 
-  const prevLightbox = () => {
+  const prevLightbox = useCallback(() => {
     if (selectedImage !== null) {
       setSelectedImage((selectedImage - 1 + images.length) % images.length);
     }
-  };
+  }, [selectedImage, images.length]);
 
-  // Render image with overlay
-  const renderImage = (image: any, index: number, isClickable = false) => (
+  // Memoized image rendering function
+  const renderImage = useCallback((image: any, index: number, isClickable = false) => (
     <div 
       key={index}
       className={`relative group ${isClickable ? 'cursor-pointer' : ''} overflow-hidden rounded-lg`}
@@ -115,10 +115,10 @@ export default function Gallery({ data, variant = "light", colorOverrides = {} }
         </div>
       )}
     </div>
-  );
+  ), [showCaptions, openLightbox, getImageStyles]); // Dependencies for useCallback
 
-  // Layout-specific rendering
-  const renderGallery = () => {
+  // Memoized gallery rendering to prevent infinite re-renders
+  const galleryContent = useMemo(() => {
     switch (layout) {
       case 'grid':
         return (
@@ -216,9 +216,20 @@ export default function Gallery({ data, variant = "light", colorOverrides = {} }
         );
 
       default:
-        return renderGallery(); // Default to grid
+        // Default to grid layout
+        return (
+          <div 
+            className={`grid grid-cols-1 md:grid-cols-${Math.min(columns, 3)} lg:grid-cols-${columns} ${spacingClasses[spacing]}`}
+          >
+            {images.map((image, index) => (
+              <div key={index} className="aspect-square">
+                {renderImage(image, index, true)}
+              </div>
+            ))}
+          </div>
+        );
     }
-  };
+  }, [layout, images, columns, spacing, currentIndex, colors.accent, renderImage, nextSlide, prevSlide, setCurrentIndex, spacingClasses]); // Dependencies for useMemo
 
   return (
     <>
@@ -249,7 +260,7 @@ export default function Gallery({ data, variant = "light", colorOverrides = {} }
         )}
         
         {/* Gallery */}
-        {renderGallery()}
+        {galleryContent}
       </section>
 
       {/* Lightbox Modal */}
