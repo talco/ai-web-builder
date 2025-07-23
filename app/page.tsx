@@ -96,7 +96,7 @@ export default function Page() {
       </div>
 
       {/* Editor */}
-      <div className="flex-1">
+      <div className="flex-2">
         <Editor initial={initial} initialPrompt={initialPrompt} />
       </div>
     </div>
