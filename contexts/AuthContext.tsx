@@ -50,14 +50,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             console.log('✅ [AuthContext] Session established from URL fragment')
             // Clear the hash from URL
             window.history.replaceState({}, document.title, window.location.pathname)
-            // Redirect to editor
-            window.location.href = '/editor'
-            return
+            // Don't redirect here - let the normal auth flow handle it
+            return true // Indicate successful callback processing
           }
         } catch (error) {
           console.error('❌ [AuthContext] Error processing OAuth callback:', error)
         }
       }
+      return false
     }
 
     // Get initial session
@@ -208,7 +208,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/callback`
+          redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/login`
         }
       })
 

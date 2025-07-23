@@ -3,7 +3,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { Sidebar } from '@/components/Sidebar'
 import Editor from '@/components/Editor'
 import { useRouter } from 'next/navigation'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 
 // Default project structure for new websites
 const defaultProject = {
@@ -54,6 +54,8 @@ const defaultProject = {
 export default function EditorPage() {
   const { user, loading } = useAuth()
   const router = useRouter()
+  const [initialPrompt, setInitialPrompt] = useState<string | undefined>(undefined)
+  const [hasCheckedDescription, setHasCheckedDescription] = useState(false)
 
   console.log('🎨 [EditorPage] Rendering editor page')
   console.log('   - User:', user?.email || 'Not authenticated')
@@ -73,13 +75,37 @@ export default function EditorPage() {
     }
   }, [user, loading, router])
 
+  // Check for stored description after user is authenticated
+  useEffect(() => {
+    if (user && !hasCheckedDescription) {
+      console.log('🔍 [EditorPage] Checking for stored website description')
+      
+      const storedDescription = sessionStorage.getItem('websiteDescription')
+      
+      if (storedDescription) {
+        console.log('✅ [EditorPage] Found stored description:', storedDescription)
+        setInitialPrompt(storedDescription)
+        
+        // Clear the description after using it to avoid re-triggering
+        sessionStorage.removeItem('websiteDescription')
+        console.log('🧹 [EditorPage] Cleared stored description')
+      } else {
+        console.log('ℹ️ [EditorPage] No stored description found')
+      }
+      
+      setHasCheckedDescription(true)
+    }
+  }, [user, hasCheckedDescription])
+
   // Show loading state while checking authentication
-  if (loading) {
+  if (loading || (user && !hasCheckedDescription)) {
     return (
       <div className="flex items-center justify-center h-screen bg-gray-50">
         <div className="text-center">
           <div className="w-12 h-12 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading...</p>
+          <p className="text-gray-600">
+            {loading ? 'Loading...' : 'Preparing your website builder...'}
+          </p>
         </div>
       </div>
     )
@@ -98,6 +124,7 @@ export default function EditorPage() {
   }
 
   console.log('🎨 [EditorPage] Rendering authenticated editor')
+  console.log('   - Initial prompt:', initialPrompt || 'None')
 
   return (
     <div className="flex h-screen bg-gray-50">
@@ -111,7 +138,9 @@ export default function EditorPage() {
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-xl font-semibold text-gray-900">Website Editor</h1>
-              <p className="text-sm text-gray-500">Build your website with AI assistance</p>
+              <p className="text-sm text-gray-500">
+                {initialPrompt ? 'Generating your website...' : 'Build your website with AI assistance'}
+              </p>
             </div>
             <div className="flex items-center gap-3">
               <span className="text-sm text-green-600 bg-green-50 px-3 py-1 rounded-full">
@@ -123,7 +152,10 @@ export default function EditorPage() {
 
         {/* Editor Component */}
         <div className="flex-1 min-h-0">
-          <Editor initial={defaultProject} />
+          <Editor 
+            initial={defaultProject} 
+            initialPrompt={initialPrompt}
+          />
         </div>
       </div>
     </div>

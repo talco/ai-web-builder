@@ -12,7 +12,9 @@ export function Sidebar({ children }: SidebarProps) {
   const handleSignOut = async () => {
     try {
       console.log('👋 [Sidebar] User signing out')
-      await signOut()
+      const result = await signOut()
+      
+      console.log('👋 [Sidebar] Sign out result:', result)
     } catch (error) {
       console.error('❌ [Sidebar] Sign out failed:', error)
     }

@@ -35,6 +35,20 @@ export default function LandingPage() {
     }
   }, [user, authLoading, router]);
 
+  const handleContinue = () => {
+    if (!description.trim()) {
+      alert('Please enter a description for your website');
+      return;
+    }
+    
+    // Store description in sessionStorage
+    sessionStorage.setItem('websiteDescription', description);
+    console.log('💾 [LandingPage] Stored description:', description);
+    
+    // Navigate to login page
+    router.push('/login');
+  };
+
   // Show loading while checking authentication
   if (authLoading) {
     return (
@@ -59,8 +73,6 @@ export default function LandingPage() {
       </div>
     );
   }
-
-
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
@@ -101,18 +113,24 @@ export default function LandingPage() {
             <div className="mt-6 pt-6 border-t border-gray-200">
               <div className="text-center mb-4">
                 <p className="text-sm text-gray-600 mb-2">
-                  Ready to start building? Sign in to continue
+                  Ready to create your website?
                 </p>
                 <p className="text-xs text-gray-500">
-                  Your website idea will be waiting for you in the editor
+                  We'll save your idea and guide you through the next steps
                 </p>
               </div>
               
-              <LoginButton className="w-full" />
+              <button
+                onClick={handleContinue}
+                disabled={!description.trim()}
+                className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-medium py-3 px-6 rounded-lg transition-colors duration-200"
+              >
+                Continue →
+              </button>
               
               <div className="mt-4 text-center">
                 <p className="text-xs text-gray-500">
-                  By signing in, you agree to our Terms of Service and Privacy Policy
+                  Next: Sign in to generate your website
                 </p>
               </div>
             </div>
@@ -154,9 +172,6 @@ export default function LandingPage() {
             ))}
           </div>
         </div>
-
-        {/* Manual Redirect for Authenticated Users */}
-        <ManualRedirectButton />
 
         {/* Setup Diagnostic */}
         <div className="mt-8">
