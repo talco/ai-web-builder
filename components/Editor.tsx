@@ -5,6 +5,20 @@ import { Project } from "@core/siteModel";
 import { EditorProvider, useEditor } from "@/contexts/EditorContext";
 import { PropertyEditor } from "@/components/PropertyEditor";
 import { DirectPreview } from "@/components/DirectPreview";
+import { BlockLibrary } from "@/components/modern/BlockLibrary";
+import { PageManager } from "@/components/modern/PageManager";
+import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable";
+import { 
+  Plus, 
+  Layout,
+  Code, 
+  MessageSquare,
+  Layers3,
+  Globe,
+  Copy,
+  Check,
+  Sparkles
+} from "lucide-react";
 
 interface ChatMessage {
   id: string;
@@ -48,210 +62,115 @@ function generatePreviewId(jsonText: string, lastPreviewIdRef: React.MutableRefO
     sessionStorage.setItem(previewId, jsonText);
     console.log(`💾 [generatePreviewId] Stored data in sessionStorage`);
   }
+  
   return previewId;
 }
 
-function EditorContent({ initialPrompt }: { initialPrompt?: string }) {
+function ModernEditorContent({ initialPrompt }: { initialPrompt?: string }) {
   const { 
     selectedSectionId, 
     selectedSection, 
     project, 
     isPropertyEditorOpen,
+    currentPageId,
+    currentPage,
     selectSection,
     updateSection,
     updateProject,
     closePropertyEditor,
-    getContextForChat 
+    getContextForChat,
+    // Page management
+    selectPage,
+    addPage,
+    updatePage,
+    deletePage,
+    reorderPages,
+    // Block management
+    addBlock,
+    deleteBlock,
+    duplicateBlock,
+    reorderBlocks,
+    addBlockToCell,
+    // Navigation
+    updateNavigation
   } = useEditor();
 
-  console.log(`🚀 [Editor] Component render - initialPrompt: "${initialPrompt}"`);
-  console.log(`   - Initial project title: ${project.title}`);
-  console.log(`   - Selected section: ${selectedSectionId}`);
-  console.log(`   - Timestamp: ${new Date().toISOString()}`);
-
-  const [currentMessage, setCurrentMessage] = useState("");
+  const [activeTab, setActiveTab] = useState("chat");
+  const [showBlockLibrary, setShowBlockLibrary] = useState(false);
+  const [blockLibraryTarget, setBlockLibraryTarget] = useState<{layoutId?: string, cellId?: string}>({});
+  
+  // Chat state
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>([
     {
       id: "1",
-      role: "assistant", 
-      content: initialPrompt 
-        ? "Perfect! I understand you want to build a website. Let me create an initial blueprint based on your description, and then we can refine it together. Click on any section in the preview to edit it!"
-        : "Hello! I'm here to help you build your website. Tell me about your business, what kind of website you need, or ask me to modify the current design. Click on any section in the preview to start editing!",
-      timestamp: new Date()
-    }
+      role: "assistant",
+      content: initialPrompt ? 
+        `I see you want to create: "${initialPrompt}". I'm ready to help you build and customize your website. What would you like to work on first?` :
+        "Hello! I'm your AI assistant. I can help you build and customize your website. What would you like to work on?",
+      timestamp: new Date(),
+    },
   ]);
-  const [jsonText, setJsonText] = useState(() => {
-    const json = JSON.stringify(project, null, 2);
-    console.log(`📄 [Editor] Initial jsonText set, length: ${json.length}`);
-    return json;
-  });
+  const [currentMessage, setCurrentMessage] = useState("");
   const [loading, setLoading] = useState(false);
-  const [showJson, setShowJson] = useState(false);
-  const [hasProcessedInitialPrompt, setHasProcessedInitialPrompt] = useState(() => {
-    console.log(`✅ [Editor] hasProcessedInitialPrompt initialized: false`);
-    return false;
-  });
-  const [isProcessingInitial, setIsProcessingInitial] = useState(() => {
-    console.log(`⏳ [Editor] isProcessingInitial initialized: false`);
-    return false;
-  });
-  const [jsonLastUpdated, setJsonLastUpdated] = useState<Date | null>(null);
-  const [jsonHighlight, setJsonHighlight] = useState(false);
-  const chatEndRef = useRef<HTMLDivElement>(null);
-  const initialProcessedRef = useRef<string | null>(null); // Track which initial prompt was processed
-  const lastPreviewIdRef = useRef<string | null>(null); // Track last preview ID to prevent rapid generation
 
-  // Update JSON text when project changes
+  // JSON state
+  const [jsonText, setJsonText] = useState(JSON.stringify(project, null, 2));
+  const [jsonCopied, setJsonCopied] = useState(false);
+  const lastPreviewIdRef = useRef<string | null>(null);
+
+  // Update JSON when project changes
   useEffect(() => {
-    const newJson = JSON.stringify(project, null, 2);
-    if (newJson !== jsonText) {
-      setJsonText(newJson);
-      setJsonLastUpdated(new Date());
-      
-      // Trigger highlight animation
-      setJsonHighlight(true);
-      setTimeout(() => setJsonHighlight(false), 1000);
-      
-      console.log(`📄 [Editor] JSON updated due to project changes`);
-    }
-  }, [project, jsonText]);
-
-  // Auto-scroll to bottom of chat
-  useEffect(() => {
-    console.log(`📜 [Editor] Chat history updated, length: ${chatHistory.length}`);
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [chatHistory]);
-
-  // Process initial prompt when component mounts
-  useEffect(() => {
-    console.log(`🔄 [Editor] Initial prompt effect triggered`);
-    console.log(`   - initialPrompt: "${initialPrompt}"`);
-    console.log(`   - initialProcessedRef.current: "${initialProcessedRef.current}"`);
-    console.log(`   - hasProcessedInitialPrompt: ${hasProcessedInitialPrompt}`);
-    console.log(`   - isProcessingInitial: ${isProcessingInitial}`);
-
-    if (initialPrompt && 
-        !hasProcessedInitialPrompt && 
-        !isProcessingInitial && 
-        initialProcessedRef.current !== initialPrompt) {
-      
-      console.log(`🎯 [Editor] Processing initial prompt: "${initialPrompt}"`);
-      setIsProcessingInitial(true);
-      initialProcessedRef.current = initialPrompt;
-      
+    const newJsonText = JSON.stringify(project, null, 2);
+    setJsonText(newJsonText);
+    
+    // Visual feedback for changes
+    const jsonTextarea = document.getElementById('json-textarea');
+    if (jsonTextarea) {
+      jsonTextarea.style.borderColor = '#22c55e';
       setTimeout(() => {
-        processInitialPrompt(initialPrompt);
-      }, 500); // Small delay to ensure component is ready
+        jsonTextarea.style.borderColor = '';
+      }, 1000);
     }
-  }, [initialPrompt, hasProcessedInitialPrompt, isProcessingInitial]);
+  }, [project]);
 
-  async function processInitialPrompt(prompt: string) {
-    console.log(`🤖 [Editor] Processing initial prompt: "${prompt}"`);
-    
-    const userMessage: ChatMessage = {
-      id: Date.now().toString(),
-      role: "user",
-      content: prompt,
-      timestamp: new Date()
-    };
+  // Get current page blocks for block management
+  const currentPageBlocks = currentPage?.sections || [];
 
-    setChatHistory(prev => [...prev, userMessage]);
-    setLoading(true);
-
-    try {
-      const response = await fetch("/api/generate/blueprint", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          prompt: prompt,
-          currentProject: project 
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-
-      const data = await response.json();
-      console.log(`📥 [Editor] Received response from API:`, data);
-
-      if (data.updatedProject) {
-        updateProject(data.updatedProject);
-        console.log(`✅ [Editor] Project updated successfully`);
-      }
-
-      const assistantMessage: ChatMessage = {
-        id: (Date.now() + 1).toString(),
-        role: "assistant",
-        content: data.message || "I've created your website! You can now click on any section to edit it, or ask me to make changes.",
-        timestamp: new Date()
-      };
-
-      setChatHistory(prev => [...prev, assistantMessage]);
-      setHasProcessedInitialPrompt(true);
-      console.log(`🎉 [Editor] Initial prompt processed successfully`);
-
-    } catch (error) {
-      console.error(`❌ [Editor] Error processing initial prompt:`, error);
-      const errorMessage: ChatMessage = {
-        id: (Date.now() + 1).toString(),
-        role: "assistant",
-        content: `Sorry, I encountered an error: ${error instanceof Error ? error.message : 'Unknown error'}. Please try again.`,
-        timestamp: new Date()
-      };
-      setChatHistory(prev => [...prev, errorMessage]);
-    } finally {
-      setLoading(false);
-      setIsProcessingInitial(false);
-    }
-  }
-
-  function handleKeyPress(e: React.KeyboardEvent) {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      sendMessage();
-    }
-  }
-
-  async function sendMessage() {
+  const handleSendMessage = async () => {
     if (!currentMessage.trim() || loading) return;
-
-    console.log(`💬 [Editor] Sending message: "${currentMessage}"`);
-    
-    // Add context information if a section is selected
-    const contextInfo = getContextForChat();
-    const messageWithContext = selectedSection 
-      ? `${currentMessage}\n\nContext: ${contextInfo}`
-      : currentMessage;
 
     const userMessage: ChatMessage = {
       id: Date.now().toString(),
       role: "user",
       content: currentMessage,
-      timestamp: new Date()
+      timestamp: new Date(),
     };
 
-    setChatHistory([...chatHistory, userMessage]);
+    setChatHistory(prev => [...prev, userMessage]);
     setCurrentMessage("");
     setLoading(true);
 
     try {
+      const context = getContextForChat();
+      console.log(`🤖 [Chat] Sending message with context:`, context);
+
       const response = await fetch("/api/generate/blueprint", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          prompt: messageWithContext,
+        body: JSON.stringify({
+          prompt: currentMessage,
           currentProject: project,
-          selectedSectionId: selectedSectionId 
+          selectedSectionId: selectedSectionId,
+          context: context
         }),
       });
 
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        throw new Error(`HTTP error! status: ${response.status}`);
       }
 
       const data = await response.json();
-      console.log(`📥 [Editor] Received response:`, data);
+      console.log(`✅ [Chat] Received response:`, data);
 
       if (data.updatedProject) {
         updateProject(data.updatedProject);
@@ -260,250 +179,316 @@ function EditorContent({ initialPrompt }: { initialPrompt?: string }) {
       const assistantMessage: ChatMessage = {
         id: (Date.now() + 1).toString(),
         role: "assistant",
-        content: data.message || "I've updated your website based on your request!",
-        timestamp: new Date()
+        content: data.message || "I've updated your website based on your request.",
+        timestamp: new Date(),
       };
 
-      setChatHistory([...chatHistory, userMessage, assistantMessage]);
+      setChatHistory(prev => [...prev, assistantMessage]);
     } catch (error) {
-      console.error(`❌ [Editor] Error:`, error);
+      console.error(`❌ [Chat] Error:`, error);
       const errorMessage: ChatMessage = {
         id: (Date.now() + 1).toString(),
         role: "assistant",
-        content: `Sorry, I encountered an error: ${error instanceof Error ? error.message : 'Unknown error'}. Please try again.`,
-        timestamp: new Date()
+        content: "I'm sorry, I encountered an error. Could you try rephrasing your request?",
+        timestamp: new Date(),
       };
-      setChatHistory([...chatHistory, userMessage, errorMessage]);
+      setChatHistory(prev => [...prev, errorMessage]);
     } finally {
       setLoading(false);
     }
-  }
+  };
 
-  // Apply manual JSON edits
-  function applyJson() {
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSendMessage();
+    }
+  };
+
+  const copyJsonToClipboard = async () => {
     try {
-      const obj = JSON.parse(jsonText);
-      updateProject(obj);
-      const updateMessage: ChatMessage = {
-        id: Date.now().toString(),
-        role: "assistant",
-        content: "Applied your JSON changes! The preview has been updated.",
-        timestamp: new Date()
-      };
-      setChatHistory([...chatHistory, updateMessage]);
-    } catch {
-      alert("Invalid JSON");
+      await navigator.clipboard.writeText(jsonText);
+      setJsonCopied(true);
+      setTimeout(() => setJsonCopied(false), 2000);
+    } catch (error) {
+      console.error('Failed to copy JSON:', error);
     }
-  }
+  };
 
-  // Reset to start over
-  function startOver() {
-    if (confirm("Are you sure you want to start over? This will clear all chat history and reset the website.")) {
-      setChatHistory([
-        {
-          id: "1",
-          role: "assistant", 
-          content: "Hello! I'm here to help you build your website. Tell me about your business, what kind of website you need, or ask me to modify the current design. Click on any section in the preview to start editing!",
-          timestamp: new Date()
-        }
-      ]);
-      updateProject(project); // Reset to initial
-      setCurrentMessage("");
-      setHasProcessedInitialPrompt(false);
-      selectSection(''); // Clear selection
+  const applyJsonChanges = () => {
+    try {
+      const parsedProject = JSON.parse(jsonText);
+      updateProject(parsedProject);
+      console.log("✅ JSON changes applied successfully");
+    } catch (error) {
+      console.error("❌ Invalid JSON:", error);
+      alert("Invalid JSON format. Please check your syntax.");
     }
-  }
+  };
 
-  const handleSectionEdit = (sectionId: string) => {
-    console.log(`✏️ [Editor] Double-clicked section: ${sectionId}`);
-    selectSection(sectionId);
-    // Property editor will auto-open via context
+  const handleAddBlock = (blockType: string, targetLayoutId?: string, targetCellId?: string) => {
+    console.log(`➕ Adding block: ${blockType}`, { targetLayoutId, targetCellId });
+    
+    if (targetLayoutId && targetCellId) {
+      addBlockToCell(targetLayoutId, targetCellId, blockType);
+    } else {
+      addBlock(blockType, currentPageId);
+    }
+    
+    setShowBlockLibrary(false);
+    setBlockLibraryTarget({});
+  };
+
+  const openBlockLibrary = (layoutId?: string, cellId?: string) => {
+    setBlockLibraryTarget({ layoutId, cellId });
+    setShowBlockLibrary(true);
   };
 
   return (
-    <div className="flex h-screen relative">
-      {/* Left panel: Chat interface */}
-      <div className={`${isPropertyEditorOpen ? 'w-1/4' : 'w-1/3'} flex flex-col border-r transition-all duration-300`}>
-        {/* Chat header */}
-        <div className="p-4 border-b bg-slate-50">
-          <h2 className="font-semibold text-lg">AI Website Builder Chat</h2>
-          {selectedSection && (
-            <div className="mt-2 p-2 bg-blue-50 rounded text-sm">
-              <span className="text-blue-700 font-medium">
-                Editing: {selectedSection.blockType.replace('_', ' ')}
-              </span>
-              <button
-                onClick={() => selectSection('')}
-                className="ml-2 text-blue-500 hover:text-blue-700"
-              >
-                ✕
-              </button>
-            </div>
-          )}
-          <div className="flex gap-2 mt-2">
-            <button
-              onClick={() => setShowJson(!showJson)}
-              className="px-3 py-1 text-sm bg-gray-200 rounded hover:bg-gray-300 transition-colors"
+    <div className="h-screen bg-background">
+      {/* Header */}
+      <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+        <div className="flex h-14 items-center px-4">
+          <div className="mr-4">
+            <h1 className="text-lg font-semibold">{project.title}</h1>
+          </div>
+          
+          <div className="flex items-center space-x-2">
+            <Badge variant="outline" className="gap-1">
+              <Globe className="h-3 w-3" />
+              {project.sitemap.length} {project.sitemap.length === 1 ? 'page' : 'pages'}
+            </Badge>
+            <Badge variant="outline" className="gap-1">
+              <Layout className="h-3 w-3" />
+              {currentPageBlocks.length} blocks
+            </Badge>
+          </div>
+
+          <div className="ml-auto flex items-center space-x-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => openBlockLibrary()}
+              className="gap-2"
             >
-              {showJson ? "Hide" : "Show"} JSON
-            </button>
-            <button
-              onClick={() => setChatHistory([chatHistory[0]])}
-              className="px-3 py-1 text-sm bg-yellow-100 text-yellow-700 rounded hover:bg-yellow-200 transition-colors"
-            >
-              Clear Chat
-            </button>
-            <button
-              onClick={startOver}
-              className="px-3 py-1 text-sm bg-red-100 text-red-700 rounded hover:bg-red-200 transition-colors"
-            >
-              Start Over
-            </button>
+              <Plus className="h-4 w-4" />
+              Add Block
+            </Button>
+            <Button variant="outline" size="sm">
+              <Sparkles className="h-4 w-4 mr-2" />
+              Preview
+            </Button>
           </div>
         </div>
+      </div>
 
-        {/* Chat messages */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {chatHistory.map((message) => (
-            <div
-              key={message.id}
-              className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
-            >
-              <div
-                className={`max-w-[80%] p-3 rounded-lg ${
-                  message.role === "user"
-                    ? "bg-blue-500 text-white"
-                    : "bg-gray-100 text-gray-800"
-                }`}
-              >
-                <div className="text-sm whitespace-pre-wrap">{message.content}</div>
-                <div className={`text-xs mt-1 opacity-70`}>
-                  {message.timestamp.toLocaleTimeString()}
+      {/* Main Content */}
+      <ResizablePanelGroup direction="horizontal" className="h-[calc(100vh-3.5rem)]">
+        {/* Left Panel - Chat/Pages/JSON */}
+        <ResizablePanel defaultSize={30} minSize={25}>
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="flex h-full flex-col">
+            <div className="border-b px-4 pt-4">
+              <TabsList className="grid w-full grid-cols-3">
+                <TabsTrigger value="chat" className="gap-2">
+                  <MessageSquare className="h-4 w-4" />
+                  AI Chat
+                </TabsTrigger>
+                <TabsTrigger value="pages" className="gap-2">
+                  <Layers3 className="h-4 w-4" />
+                  Pages
+                </TabsTrigger>
+                <TabsTrigger value="json" className="gap-2">
+                  <Code className="h-4 w-4" />
+                  JSON
+                </TabsTrigger>
+              </TabsList>
+            </div>
+
+            {/* Chat Tab */}
+            <TabsContent value="chat" className="flex-1 flex flex-col mt-0">
+              <div className="flex-1 p-4">
+                <ScrollArea className="h-full">
+                  <div className="space-y-4">
+                    {chatHistory.map((message) => (
+                      <div
+                        key={message.id}
+                        className={`flex ${
+                          message.role === "user" ? "justify-end" : "justify-start"
+                        }`}
+                      >
+                        <div
+                          className={`max-w-[80%] rounded-lg px-3 py-2 text-sm ${
+                            message.role === "user"
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-muted"
+                          }`}
+                        >
+                          {message.content}
+                        </div>
+                      </div>
+                    ))}
+                    {loading && (
+                      <div className="flex justify-start">
+                        <div className="bg-muted rounded-lg px-3 py-2 text-sm">
+                          <div className="flex items-center gap-1">
+                            <div className="w-2 h-2 bg-current rounded-full animate-bounce [animation-delay:-0.3s]"></div>
+                            <div className="w-2 h-2 bg-current rounded-full animate-bounce [animation-delay:-0.15s]"></div>
+                            <div className="w-2 h-2 bg-current rounded-full animate-bounce"></div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </ScrollArea>
+              </div>
+              
+              <div className="border-t p-4">
+                <div className="flex gap-2">
+                  <Textarea
+                    value={currentMessage}
+                                         onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setCurrentMessage(e.target.value)}
+                    onKeyDown={handleKeyPress}
+                    placeholder="Describe what you want to change..."
+                    className="resize-none"
+                    rows={2}
+                  />
+                  <Button
+                    onClick={handleSendMessage}
+                    disabled={loading || !currentMessage.trim()}
+                    size="sm"
+                  >
+                    Send
+                  </Button>
                 </div>
               </div>
-            </div>
-          ))}
-          {loading && (
-            <div className="flex justify-start">
-              <div className="bg-gray-100 text-gray-800 p-3 rounded-lg">
-                <div className="text-sm flex items-center">
-                  <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-gray-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                  </svg>
-                  AI is thinking...
+            </TabsContent>
+
+            {/* Pages Tab */}
+            <TabsContent value="pages" className="flex-1 flex flex-col mt-0 p-4">
+              <PageManager
+                pages={project.sitemap}
+                currentPageId={currentPageId}
+                onPageSelect={selectPage}
+                onPageAdd={addPage}
+                onPageUpdate={updatePage}
+                onPageDelete={deletePage}
+                onPageReorder={reorderPages}
+                onNavigationUpdate={updateNavigation}
+                navigation={project.navigation?.items || []}
+              />
+            </TabsContent>
+
+            {/* JSON Tab */}
+            <TabsContent value="json" className="flex-1 flex flex-col mt-0">
+              <div className="flex items-center justify-between p-4 border-b">
+                <h3 className="text-sm font-medium">Project JSON</h3>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={copyJsonToClipboard}
+                    className="gap-2"
+                  >
+                    {jsonCopied ? (
+                      <>
+                        <Check className="h-3 w-3" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" />
+                        Copy
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    variant="default"
+                    size="sm"
+                    onClick={applyJsonChanges}
+                  >
+                    Apply
+                  </Button>
                 </div>
               </div>
-            </div>
-          )}
-          <div ref={chatEndRef} />
-        </div>
+              
+              <div className="flex-1 p-4">
+                <Textarea
+                  id="json-textarea"
+                  value={jsonText}
+                                     onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setJsonText(e.target.value)}
+                  className="h-full font-mono text-xs resize-none"
+                  placeholder="Project JSON will appear here..."
+                />
+              </div>
+            </TabsContent>
+          </Tabs>
+        </ResizablePanel>
 
-        {/* Message input */}
-        <div className="p-4 border-t">
-          <div className="flex gap-2">
-            <textarea
-              value={currentMessage}
-              onChange={(e) => setCurrentMessage(e.target.value)}
-              onKeyPress={handleKeyPress}
-              placeholder={
-                selectedSection 
-                  ? `Ask me to modify the ${selectedSection.blockType.replace('_', ' ').toLowerCase()} section...`
-                  : "Ask me to modify your website, add features, change content..."
-              }
-              className="flex-1 border rounded-lg p-2 resize-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              rows={2}
-              disabled={loading}
-            />
-            <button
-              onClick={sendMessage}
-              disabled={loading || !currentMessage.trim()}
-              className="px-4 py-2 bg-blue-500 text-white rounded-lg disabled:opacity-50 hover:bg-blue-600 transition-colors"
-            >
-              Send
-            </button>
-          </div>
-          <div className="text-xs text-gray-500 mt-1">
-            Press Enter to send, Shift+Enter for new line
-            {selectedSection && (
-              <span className="text-blue-600"> • Editing {selectedSection.blockType.replace('_', ' ')}</span>
-            )}
-          </div>
-        </div>
+        <ResizableHandle />
 
-        {/* JSON editor (collapsible) */}
-        {showJson && (
-          <div className="border-t p-4 max-h-64 overflow-hidden">
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="font-medium">Project JSON</h3>
-              {jsonLastUpdated && (
-                <div className="text-xs text-gray-500">
-                  Updated: {jsonLastUpdated.toLocaleTimeString()}
-                </div>
-              )}
+        {/* Preview Panel */}
+        <ResizablePanel defaultSize={isPropertyEditorOpen ? 45 : 70}>
+          <div className="flex h-full flex-col">
+            <div className="flex items-center justify-between p-4 border-b">
+              <h2 className="text-sm font-medium flex items-center gap-2">
+                <Globe className="h-4 w-4" />
+                {currentPage?.title || 'Website Preview'}
+                {currentPage?.slug && (
+                  <Badge variant="outline" className="text-xs">
+                    {currentPage.slug}
+                  </Badge>
+                )}
+              </h2>
             </div>
-            <textarea
-              value={jsonText}
-              onChange={(e) => setJsonText(e.target.value)}
-              className={`w-full h-32 font-mono text-xs border p-2 focus:ring-2 focus:ring-blue-500 transition-all duration-300 ${
-                jsonHighlight ? 'ring-2 ring-green-500 bg-green-50' : ''
-              }`}
-            />
-            <div className="flex items-center justify-between mt-2">
-              <button
-                onClick={applyJson}
-                className="px-3 py-1 bg-green-500 text-white rounded text-sm hover:bg-green-600 transition-colors"
-              >
-                Apply JSON
-              </button>
-              {jsonHighlight && (
-                <div className="text-xs text-green-600 animate-pulse">
-                  ✨ Auto-updated from property changes
-                </div>
-              )}
+            
+            <div className="flex-1 overflow-hidden">
+              <DirectPreview
+                project={project}
+                selectedSectionId={selectedSectionId}
+                onSectionSelect={selectSection}
+                onSectionEdit={selectSection}
+                onAddBlock={openBlockLibrary}
+              />
             </div>
           </div>
+        </ResizablePanel>
+
+        {/* Property Editor Panel */}
+        {isPropertyEditorOpen && selectedSection && (
+          <>
+            <ResizableHandle />
+            <ResizablePanel defaultSize={25} minSize={20}>
+              <PropertyEditor
+                section={selectedSection}
+                onSectionUpdate={(sectionId, newData) => updateSection(sectionId, newData)}
+                onClose={closePropertyEditor}
+              />
+            </ResizablePanel>
+          </>
         )}
-      </div>
+      </ResizablePanelGroup>
 
-      {/* Center panel: Preview */}
-      <div className={`${isPropertyEditorOpen ? 'w-1/2' : 'w-2/3'} flex flex-col transition-all duration-300`}>
-        <div className="p-2 border-b bg-slate-50 text-sm text-gray-600">
-          Preview • Click sections to edit • Double-click to open properties
-        </div>
-        <div className="flex-1">
-          <DirectPreview
-            project={project}
-            selectedSectionId={selectedSectionId}
-            onSectionSelect={selectSection}
-            onSectionEdit={handleSectionEdit}
-          />
-        </div>
-      </div>
-
-      {/* Right panel: Property Editor */}
-      {isPropertyEditorOpen && selectedSection && (
-        <div className="w-1/4">
-          <PropertyEditor
-            section={selectedSection}
-            onSectionUpdate={updateSection}
-            onClose={closePropertyEditor}
-          />
-        </div>
-      )}
+      {/* Block Library Modal */}
+      <BlockLibrary
+        isOpen={showBlockLibrary}
+        onClose={() => setShowBlockLibrary(false)}
+        onAddBlock={handleAddBlock}
+        targetLayoutId={blockLibraryTarget.layoutId}
+        targetCellId={blockLibraryTarget.cellId}
+      />
     </div>
   );
 }
 
-export default function Editor({ initial, initialPrompt }: EditorProps) {
+export default function ModernEditor({ initial, initialPrompt }: EditorProps) {
   return (
     <EditorProvider 
       initialProject={initial} 
       onProjectUpdate={(project) => {
-        console.log('Project updated:', project.title);
+        console.log('🔄 Project updated:', project.title);
       }}
     >
-      <EditorContent initialPrompt={initialPrompt} />
+      <ModernEditorContent initialPrompt={initialPrompt} />
     </EditorProvider>
   );
 }
