@@ -97,7 +97,6 @@ export default function HeroWithImage({ data, variant = "light", colorOverrides 
                 className={primaryButtonStyles}
                 style={{ 
                   backgroundColor: colors.accent,
-                  focusRingColor: colors.accent
                 }}
               >
                 {ctaLabel}

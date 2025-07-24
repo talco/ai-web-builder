@@ -2,6 +2,9 @@
 "use client";
 import React, { useState, useRef, useEffect } from "react";
 import { Project } from "@core/siteModel";
+import { EditorProvider, useEditor } from "@/contexts/EditorContext";
+import { PropertyEditor } from "@/components/PropertyEditor";
+import { DirectPreview } from "@/components/DirectPreview";
 
 interface ChatMessage {
   id: string;
@@ -48,9 +51,22 @@ function generatePreviewId(jsonText: string, lastPreviewIdRef: React.MutableRefO
   return previewId;
 }
 
-export default function Editor({ initial, initialPrompt }: EditorProps) {
+function EditorContent({ initialPrompt }: { initialPrompt?: string }) {
+  const { 
+    selectedSectionId, 
+    selectedSection, 
+    project, 
+    isPropertyEditorOpen,
+    selectSection,
+    updateSection,
+    updateProject,
+    closePropertyEditor,
+    getContextForChat 
+  } = useEditor();
+
   console.log(`🚀 [Editor] Component render - initialPrompt: "${initialPrompt}"`);
-  console.log(`   - Initial project title: ${initial.title}`);
+  console.log(`   - Initial project title: ${project.title}`);
+  console.log(`   - Selected section: ${selectedSectionId}`);
   console.log(`   - Timestamp: ${new Date().toISOString()}`);
 
   const [currentMessage, setCurrentMessage] = useState("");
@@ -59,19 +75,15 @@ export default function Editor({ initial, initialPrompt }: EditorProps) {
       id: "1",
       role: "assistant", 
       content: initialPrompt 
-        ? "Perfect! I understand you want to build a website. Let me create an initial blueprint based on your description, and then we can refine it together."
-        : "Hello! I'm here to help you build your website. Tell me about your business, what kind of website you need, or ask me to modify the current design.",
+        ? "Perfect! I understand you want to build a website. Let me create an initial blueprint based on your description, and then we can refine it together. Click on any section in the preview to edit it!"
+        : "Hello! I'm here to help you build your website. Tell me about your business, what kind of website you need, or ask me to modify the current design. Click on any section in the preview to start editing!",
       timestamp: new Date()
     }
   ]);
   const [jsonText, setJsonText] = useState(() => {
-    const json = JSON.stringify(initial, null, 2);
+    const json = JSON.stringify(project, null, 2);
     console.log(`📄 [Editor] Initial jsonText set, length: ${json.length}`);
     return json;
-  });
-  const [project, setProject] = useState<Project>(() => {
-    console.log(`🏗️ [Editor] Initial project set:`, initial.title);
-    return initial;
   });
   const [loading, setLoading] = useState(false);
   const [showJson, setShowJson] = useState(false);
@@ -83,9 +95,26 @@ export default function Editor({ initial, initialPrompt }: EditorProps) {
     console.log(`⏳ [Editor] isProcessingInitial initialized: false`);
     return false;
   });
+  const [jsonLastUpdated, setJsonLastUpdated] = useState<Date | null>(null);
+  const [jsonHighlight, setJsonHighlight] = useState(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const initialProcessedRef = useRef<string | null>(null); // Track which initial prompt was processed
   const lastPreviewIdRef = useRef<string | null>(null); // Track last preview ID to prevent rapid generation
+
+  // Update JSON text when project changes
+  useEffect(() => {
+    const newJson = JSON.stringify(project, null, 2);
+    if (newJson !== jsonText) {
+      setJsonText(newJson);
+      setJsonLastUpdated(new Date());
+      
+      // Trigger highlight animation
+      setJsonHighlight(true);
+      setTimeout(() => setJsonHighlight(false), 1000);
+      
+      console.log(`📄 [Editor] JSON updated due to project changes`);
+    }
+  }, [project, jsonText]);
 
   // Auto-scroll to bottom of chat
   useEffect(() => {
@@ -98,98 +127,103 @@ export default function Editor({ initial, initialPrompt }: EditorProps) {
     console.log(`🔄 [Editor] Initial prompt effect triggered`);
     console.log(`   - initialPrompt: "${initialPrompt}"`);
     console.log(`   - initialProcessedRef.current: "${initialProcessedRef.current}"`);
+    console.log(`   - hasProcessedInitialPrompt: ${hasProcessedInitialPrompt}`);
     console.log(`   - isProcessingInitial: ${isProcessingInitial}`);
-    
-    // Check if this exact prompt has already been processed
+
     if (initialPrompt && 
-        initialPrompt !== initialProcessedRef.current && 
-        !isProcessingInitial) {
+        !hasProcessedInitialPrompt && 
+        !isProcessingInitial && 
+        initialProcessedRef.current !== initialPrompt) {
       
       console.log(`🎯 [Editor] Processing initial prompt: "${initialPrompt}"`);
-      
       setIsProcessingInitial(true);
-      setHasProcessedInitialPrompt(true);
       initialProcessedRef.current = initialPrompt;
       
-      // Create unique message with timestamp and random component
-      const userMessage: ChatMessage = {
-        id: `initial-user-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-        role: "user", 
-        content: initialPrompt,
+      setTimeout(() => {
+        processInitialPrompt(initialPrompt);
+      }, 500); // Small delay to ensure component is ready
+    }
+  }, [initialPrompt, hasProcessedInitialPrompt, isProcessingInitial]);
+
+  async function processInitialPrompt(prompt: string) {
+    console.log(`🤖 [Editor] Processing initial prompt: "${prompt}"`);
+    
+    const userMessage: ChatMessage = {
+      id: Date.now().toString(),
+      role: "user",
+      content: prompt,
+      timestamp: new Date()
+    };
+
+    setChatHistory(prev => [...prev, userMessage]);
+    setLoading(true);
+
+    try {
+      const response = await fetch("/api/generate/blueprint", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ 
+          prompt: prompt,
+          currentProject: project 
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      console.log(`📥 [Editor] Received response from API:`, data);
+
+      if (data.updatedProject) {
+        updateProject(data.updatedProject);
+        console.log(`✅ [Editor] Project updated successfully`);
+      }
+
+      const assistantMessage: ChatMessage = {
+        id: (Date.now() + 1).toString(),
+        role: "assistant",
+        content: data.message || "I've created your website! You can now click on any section to edit it, or ask me to make changes.",
         timestamp: new Date()
       };
-      
-      console.log(`💬 [Editor] Created user message with ID: ${userMessage.id}`);
-      
-      // Update chat history with existence check inside the setter
-      setChatHistory(prev => {
-        console.log(`📝 [Editor] Setting chat history, current length: ${prev.length}`);
-        
-        // Check if this prompt already exists in current history
-        const exists = prev.some(msg => 
-          msg.role === "user" && 
-          msg.content === initialPrompt && 
-          msg.id.startsWith('initial-user-')
-        );
-        
-        if (exists) {
-          console.log(`❌ [Editor] Duplicate found! Not adding message`);
-          setIsProcessingInitial(false);
-          return prev; // Don't add duplicate
-        }
-        
-        console.log(`✅ [Editor] Adding message to history`);
-        const newHistory = [...prev, userMessage];
-        
-        // Process message asynchronously to avoid race conditions
-        setTimeout(() => {
-          console.log(`🤖 [Editor] Starting AI processing for: "${initialPrompt}"`);
-          processMessage(initialPrompt, newHistory);
-          setIsProcessingInitial(false);
-        }, 0);
-        
-        return newHistory;
-      });
-    } else {
-      console.log(`⏭️ [Editor] Skipping initial prompt processing`);
-      if (!initialPrompt) console.log(`   - No initial prompt`);
-      if (initialPrompt === initialProcessedRef.current) console.log(`   - Already processed this prompt`);
-      if (isProcessingInitial) console.log(`   - Already processing`);
+
+      setChatHistory(prev => [...prev, assistantMessage]);
+      setHasProcessedInitialPrompt(true);
+      console.log(`🎉 [Editor] Initial prompt processed successfully`);
+
+    } catch (error) {
+      console.error(`❌ [Editor] Error processing initial prompt:`, error);
+      const errorMessage: ChatMessage = {
+        id: (Date.now() + 1).toString(),
+        role: "assistant",
+        content: `Sorry, I encountered an error: ${error instanceof Error ? error.message : 'Unknown error'}. Please try again.`,
+        timestamp: new Date()
+      };
+      setChatHistory(prev => [...prev, errorMessage]);
+    } finally {
+      setLoading(false);
+      setIsProcessingInitial(false);
     }
-  }, [initialPrompt, isProcessingInitial]);
+  }
 
-  // Cleanup ref when component unmounts or initialPrompt changes
-  useEffect(() => {
-    return () => {
-      if (initialProcessedRef.current !== initialPrompt) {
-        console.log(`🧹 [Editor] Cleaning up initialProcessedRef`);
-        initialProcessedRef.current = null;
-      }
-    };
-  }, [initialPrompt]);
+  function handleKeyPress(e: React.KeyboardEvent) {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  }
 
-  // Debug: Track when project changes
-  useEffect(() => {
-    console.log(`🏗️ [Editor] Project state updated: ${project.title}`);
-  }, [project]);
-
-  // Debug: Track when jsonText changes
-  useEffect(() => {
-    console.log(`📄 [Editor] JSON text state updated, length: ${jsonText.length}`);
-  }, [jsonText]);
-
-  // Debug: Track component mount/unmount (helps identify HMR)
-  useEffect(() => {
-    console.log(`🎬 [Editor] Component mounted`);
-    return () => {
-      console.log(`🎬 [Editor] Component unmounting`);
-    };
-  }, []);
-
-  // Send message to AI
   async function sendMessage() {
     if (!currentMessage.trim() || loading) return;
+
+    console.log(`💬 [Editor] Sending message: "${currentMessage}"`);
     
+    // Add context information if a section is selected
+    const contextInfo = getContextForChat();
+    const messageWithContext = selectedSection 
+      ? `${currentMessage}\n\nContext: ${contextInfo}`
+      : currentMessage;
+
     const userMessage: ChatMessage = {
       id: Date.now().toString(),
       role: "user",
@@ -197,106 +231,51 @@ export default function Editor({ initial, initialPrompt }: EditorProps) {
       timestamp: new Date()
     };
 
-    const newChatHistory = [...chatHistory, userMessage];
-    setChatHistory(newChatHistory);
+    setChatHistory([...chatHistory, userMessage]);
     setCurrentMessage("");
-    
-    await processMessage(currentMessage, newChatHistory);
-  }
-
-  // Process message (separated for reuse with initial prompt)
-  async function processMessage(messageContent: string, currentChatHistory: ChatMessage[]) {
-    console.log(`🚀 [processMessage] Starting AI request`);
-    console.log(`   - Message: "${messageContent}"`);
-    console.log(`   - Chat history length: ${currentChatHistory.length}`);
-    console.log(`   - Current project: ${project.title}`);
-    
     setLoading(true);
 
     try {
-      console.log(`📡 [processMessage] Making API request to /api/generate/blueprint`);
-      
-      const res = await fetch("/api/generate/blueprint", {
+      const response = await fetch("/api/generate/blueprint", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ 
-          prompt: messageContent, 
-          jsonText,
-          chatHistory: currentChatHistory.slice(-5) // Send last 5 messages for context
+          prompt: messageWithContext,
+          currentProject: project,
+          selectedSectionId: selectedSectionId 
         }),
       });
-      
-      if (!res.ok) throw new Error(await res.text());
-      const response = await res.json();
-      
-      console.log(`📥 [processMessage] Received API response:`, response);
-      
-      let aiMessage: ChatMessage;
-      let newProject: Project;
-      
-      if (response.message) {
-        // AI sent a conversational response
-        console.log(`💬 [processMessage] Conversational response: "${response.message}"`);
-        aiMessage = {
-          id: (Date.now() + 1).toString(),
-          role: "assistant",
-          content: response.message,
-          timestamp: new Date()
-        };
-        newProject = response.project || project;
-      } else {
-        // AI sent a new project directly
-        console.log(`🏗️ [processMessage] New project received: "${response.title}"`);
-        newProject = response;
-        aiMessage = {
-          id: (Date.now() + 1).toString(),
-          role: "assistant", 
-          content: "I've created your website blueprint! Check out the preview on the right. What would you like to adjust?",
-          timestamp: new Date()
-        };
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
 
-      console.log(`💾 [processMessage] Updating project and chat history`);
-      console.log(`   - New project title: ${newProject.title}`);
-      console.log(`   - AI message ID: ${aiMessage.id}`);
+      const data = await response.json();
+      console.log(`📥 [Editor] Received response:`, data);
 
-      setProject(prev => {
-        console.log(`🏗️ [setState] Project changing from "${prev.title}" to "${newProject.title}"`);
-        return newProject;
-      });
-      
-      const newJsonText = JSON.stringify(newProject, null, 2);
-      setJsonText(prev => {
-        console.log(`📄 [setState] JSON text changing, length: ${prev.length} -> ${newJsonText.length}`);
-        return newJsonText;
-      });
-      
-      setChatHistory(prev => {
-        console.log(`📜 [setState] Chat history changing, length: ${prev.length} -> ${[...currentChatHistory, aiMessage].length}`);
-        return [...currentChatHistory, aiMessage];
-      });
-      
-    } catch (err: any) {
-      console.error(`❌ [processMessage] Error:`, err);
+      if (data.updatedProject) {
+        updateProject(data.updatedProject);
+      }
+
+      const assistantMessage: ChatMessage = {
+        id: (Date.now() + 1).toString(),
+        role: "assistant",
+        content: data.message || "I've updated your website based on your request!",
+        timestamp: new Date()
+      };
+
+      setChatHistory([...chatHistory, userMessage, assistantMessage]);
+    } catch (error) {
+      console.error(`❌ [Editor] Error:`, error);
       const errorMessage: ChatMessage = {
         id: (Date.now() + 1).toString(),
         role: "assistant",
-        content: `Sorry, I encountered an error: ${err.message}. Please try again.`,
+        content: `Sorry, I encountered an error: ${error instanceof Error ? error.message : 'Unknown error'}. Please try again.`,
         timestamp: new Date()
       };
-      console.log(`💬 [processMessage] Adding error message: ${errorMessage.id}`);
-      setChatHistory([...currentChatHistory, errorMessage]);
+      setChatHistory([...chatHistory, userMessage, errorMessage]);
     } finally {
-      console.log(`🏁 [processMessage] Setting loading to false`);
       setLoading(false);
-    }
-  }
-
-  // Handle Enter key
-  function handleKeyPress(e: React.KeyboardEvent) {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      sendMessage();
     }
   }
 
@@ -304,7 +283,7 @@ export default function Editor({ initial, initialPrompt }: EditorProps) {
   function applyJson() {
     try {
       const obj = JSON.parse(jsonText);
-      setProject(obj);
+      updateProject(obj);
       const updateMessage: ChatMessage = {
         id: Date.now().toString(),
         role: "assistant",
@@ -324,24 +303,43 @@ export default function Editor({ initial, initialPrompt }: EditorProps) {
         {
           id: "1",
           role: "assistant", 
-          content: "Hello! I'm here to help you build your website. Tell me about your business, what kind of website you need, or ask me to modify the current design.",
+          content: "Hello! I'm here to help you build your website. Tell me about your business, what kind of website you need, or ask me to modify the current design. Click on any section in the preview to start editing!",
           timestamp: new Date()
         }
       ]);
-      setProject(initial);
-      setJsonText(JSON.stringify(initial, null, 2));
+      updateProject(project); // Reset to initial
       setCurrentMessage("");
       setHasProcessedInitialPrompt(false);
+      selectSection(''); // Clear selection
     }
   }
 
+  const handleSectionEdit = (sectionId: string) => {
+    console.log(`✏️ [Editor] Double-clicked section: ${sectionId}`);
+    selectSection(sectionId);
+    // Property editor will auto-open via context
+  };
+
   return (
-    <div className="flex h-screen">
+    <div className="flex h-screen relative">
       {/* Left panel: Chat interface */}
-      <div className="w-1/2 flex flex-col border-r">
+      <div className={`${isPropertyEditorOpen ? 'w-1/4' : 'w-1/3'} flex flex-col border-r transition-all duration-300`}>
         {/* Chat header */}
         <div className="p-4 border-b bg-slate-50">
           <h2 className="font-semibold text-lg">AI Website Builder Chat</h2>
+          {selectedSection && (
+            <div className="mt-2 p-2 bg-blue-50 rounded text-sm">
+              <span className="text-blue-700 font-medium">
+                Editing: {selectedSection.blockType.replace('_', ' ')}
+              </span>
+              <button
+                onClick={() => selectSection('')}
+                className="ml-2 text-blue-500 hover:text-blue-700"
+              >
+                ✕
+              </button>
+            </div>
+          )}
           <div className="flex gap-2 mt-2">
             <button
               onClick={() => setShowJson(!showJson)}
@@ -408,7 +406,11 @@ export default function Editor({ initial, initialPrompt }: EditorProps) {
               value={currentMessage}
               onChange={(e) => setCurrentMessage(e.target.value)}
               onKeyPress={handleKeyPress}
-              placeholder="Ask me to modify your website, add features, change content..."
+              placeholder={
+                selectedSection 
+                  ? `Ask me to modify the ${selectedSection.blockType.replace('_', ' ').toLowerCase()} section...`
+                  : "Ask me to modify your website, add features, change content..."
+              }
               className="flex-1 border rounded-lg p-2 resize-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               rows={2}
               disabled={loading}
@@ -423,33 +425,85 @@ export default function Editor({ initial, initialPrompt }: EditorProps) {
           </div>
           <div className="text-xs text-gray-500 mt-1">
             Press Enter to send, Shift+Enter for new line
+            {selectedSection && (
+              <span className="text-blue-600"> • Editing {selectedSection.blockType.replace('_', ' ')}</span>
+            )}
           </div>
         </div>
 
         {/* JSON editor (collapsible) */}
         {showJson && (
           <div className="border-t p-4 max-h-64 overflow-hidden">
-            <h3 className="font-medium mb-2">Project JSON</h3>
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="font-medium">Project JSON</h3>
+              {jsonLastUpdated && (
+                <div className="text-xs text-gray-500">
+                  Updated: {jsonLastUpdated.toLocaleTimeString()}
+                </div>
+              )}
+            </div>
             <textarea
               value={jsonText}
               onChange={(e) => setJsonText(e.target.value)}
-              className="w-full h-32 font-mono text-xs border p-2 focus:ring-2 focus:ring-blue-500"
+              className={`w-full h-32 font-mono text-xs border p-2 focus:ring-2 focus:ring-blue-500 transition-all duration-300 ${
+                jsonHighlight ? 'ring-2 ring-green-500 bg-green-50' : ''
+              }`}
             />
-            <button
-              onClick={applyJson}
-              className="mt-2 px-3 py-1 bg-green-500 text-white rounded text-sm hover:bg-green-600 transition-colors"
-            >
-              Apply JSON
-            </button>
+            <div className="flex items-center justify-between mt-2">
+              <button
+                onClick={applyJson}
+                className="px-3 py-1 bg-green-500 text-white rounded text-sm hover:bg-green-600 transition-colors"
+              >
+                Apply JSON
+              </button>
+              {jsonHighlight && (
+                <div className="text-xs text-green-600 animate-pulse">
+                  ✨ Auto-updated from property changes
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>
 
-      {/* Right panel: live preview */}
-      <iframe
-                        src={`/preview?id=${generatePreviewId(jsonText, lastPreviewIdRef)}`}
-        className="w-1/2 h-full border-0"
-      />
+      {/* Center panel: Preview */}
+      <div className={`${isPropertyEditorOpen ? 'w-1/2' : 'w-2/3'} flex flex-col transition-all duration-300`}>
+        <div className="p-2 border-b bg-slate-50 text-sm text-gray-600">
+          Preview • Click sections to edit • Double-click to open properties
+        </div>
+        <div className="flex-1">
+          <DirectPreview
+            project={project}
+            selectedSectionId={selectedSectionId}
+            onSectionSelect={selectSection}
+            onSectionEdit={handleSectionEdit}
+          />
+        </div>
+      </div>
+
+      {/* Right panel: Property Editor */}
+      {isPropertyEditorOpen && selectedSection && (
+        <div className="w-1/4">
+          <PropertyEditor
+            section={selectedSection}
+            onSectionUpdate={updateSection}
+            onClose={closePropertyEditor}
+          />
+        </div>
+      )}
     </div>
+  );
+}
+
+export default function Editor({ initial, initialPrompt }: EditorProps) {
+  return (
+    <EditorProvider 
+      initialProject={initial} 
+      onProjectUpdate={(project) => {
+        console.log('Project updated:', project.title);
+      }}
+    >
+      <EditorContent initialPrompt={initialPrompt} />
+    </EditorProvider>
   );
 }

@@ -37,13 +37,48 @@ interface ChatMessage {
 
 interface RequestBody { 
   prompt: string; 
-  jsonText: string;
+  currentProject?: any; // New project object instead of jsonText
+  selectedSectionId?: string; // For context-aware editing
   chatHistory?: ChatMessage[];
+  // Keep for backward compatibility
+  jsonText?: string;
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const { prompt: userPrompt, jsonText, chatHistory = [] } = await req.json() as RequestBody;
+    const { 
+      prompt: userPrompt, 
+      currentProject, 
+      selectedSectionId,
+      jsonText, 
+      chatHistory = [] 
+    } = await req.json() as RequestBody;
+    
+    console.log('📥 [API] Received request:', {
+      prompt: userPrompt?.substring(0, 100) + '...',
+      hasCurrentProject: !!currentProject,
+      selectedSectionId,
+      hasJsonText: !!jsonText,
+      chatHistoryLength: chatHistory.length
+    });
+    
+    // Handle both new and legacy data formats
+    let projectData;
+    if (currentProject) {
+      projectData = currentProject;
+      console.log('📊 [API] Using currentProject data');
+    } else if (jsonText) {
+      try {
+        projectData = JSON.parse(jsonText);
+        console.log('📊 [API] Parsed jsonText to projectData');
+      } catch (e) {
+        projectData = null;
+        console.warn('⚠️ [API] Failed to parse jsonText:', e);
+      }
+    } else {
+      projectData = null;
+      console.log('📊 [API] No project data provided');
+    }
     
     if (!process.env.OPENAI_API_KEY) {
       return NextResponse.json(
@@ -60,7 +95,7 @@ export async function POST(req: NextRequest) {
     });
 
     // Enhanced analysis for website creation vs modification
-    const isNewWebsiteRequest = analyzeUserIntent(userPrompt, jsonText);
+    const isNewWebsiteRequest = analyzeUserIntent(userPrompt, projectData);
 
     let systemPrompt;
 
@@ -130,9 +165,24 @@ IMPORTANT IMAGE GUIDELINES:
 - Example: "https://images.unsplash.com/photo-1559136555-9303baea8ebd?w=800&h=600&fit=crop"`;
     } else {
       // System prompt for modifying existing websites
+      let contextInfo = '';
+      
+      if (selectedSectionId && projectData) {
+        // Find the selected section for context
+        const selectedSection = findSectionInProject(projectData, selectedSectionId);
+        if (selectedSection) {
+          contextInfo = `\n\nCURRENTLY SELECTED SECTION:
+- ID: ${selectedSectionId}
+- Type: ${selectedSection.blockType}
+- Current Data: ${JSON.stringify(selectedSection.data, null, 2)}
+
+The user is focused on editing this specific section. Prioritize changes to this section unless they explicitly mention other parts of the website.`;
+        }
+      }
+      
       systemPrompt = `You are a helpful AI assistant that helps users modify their existing websites.
 
-Current website JSON: ${jsonText}
+Current website: ${JSON.stringify(projectData, null, 2)}${contextInfo}
 
 The user wants to make changes to their existing website. You can either:
 1. Have a conversation (ask questions, give advice, explain things)
@@ -141,7 +191,7 @@ The user wants to make changes to their existing website. You can either:
 If the user is asking for specific website changes, respond with:
 {
   "action": "update_website",
-  "blueprint": { ... updated website JSON ... },
+  "updatedProject": { ... updated website object ... },
   "message": "brief explanation of what you changed"
 }
 
@@ -149,7 +199,9 @@ If the user is just chatting or you need more information, respond with:
 {
   "action": "conversation", 
   "message": "your conversational response"
-}`;
+}
+
+IMPORTANT: Return the complete updated project object, not just the changes.`;
     }
 
     // Convert chat history to LangChain messages
@@ -184,11 +236,15 @@ If the user is just chatting or you need more information, respond with:
           }
           
           const validatedBlueprint = ProjectSchema.parse(blueprint);
+          console.log('✅ [API] Successfully validated new website blueprint');
           
-          return NextResponse.json({
-            project: validatedBlueprint,
+          const response = {
+            updatedProject: validatedBlueprint,
             message: "I've created your website blueprint! Check out the preview and let me know what you'd like to adjust."
-          });
+          };
+          console.log('📤 [API] Sending new website response:', { message: response.message, projectTitle: validatedBlueprint.title });
+          
+          return NextResponse.json(response);
         } else {
           throw new Error("No JSON found in response");
         }
@@ -212,13 +268,25 @@ If the user is just chatting or you need more information, respond with:
 
       if (parsedResponse && parsedResponse.action === "update_website") {
         try {
-          const validatedBlueprint = ProjectSchema.parse(parsedResponse.blueprint);
-          return NextResponse.json({
-            project: validatedBlueprint,
-            message: parsedResponse.message || "I've updated your website blueprint!"
-          });
+          const updatedProject = parsedResponse.updatedProject || parsedResponse.blueprint; // Support both formats
+          
+          // Add a proper theme if specified as string
+          if (typeof updatedProject.theme === 'string') {
+            updatedProject.theme = colorSchemas[updatedProject.theme] || colorSchemas.professional;
+          }
+          
+          const validatedProject = ProjectSchema.parse(updatedProject);
+          console.log('✅ [API] Successfully validated updated project');
+          
+          const response = {
+            updatedProject: validatedProject,
+            message: parsedResponse.message || "I've updated your website!"
+          };
+          console.log('📤 [API] Sending response:', { message: response.message, projectTitle: validatedProject.title });
+          
+          return NextResponse.json(response);
         } catch (validationError) {
-          console.error("Blueprint validation failed:", validationError);
+          console.error("Project validation failed:", validationError);
           return NextResponse.json({
             message: "I tried to update your website but there was an issue. Can you be more specific about what you'd like to change?"
           });
@@ -239,7 +307,7 @@ If the user is just chatting or you need more information, respond with:
 }
 
 // Enhanced function to determine if this is a new website request
-function analyzeUserIntent(userPrompt: string, currentJsonText: string): boolean {
+function analyzeUserIntent(userPrompt: string, currentJsonText: any): boolean {
   // Check if this looks like an initial website creation request
   const newWebsiteIndicators = [
     // Business type mentions
@@ -263,9 +331,11 @@ function analyzeUserIntent(userPrompt: string, currentJsonText: string): boolean
   ];
 
   // Check if current website is the default/demo
-  const isDefaultWebsite = currentJsonText.includes('"title": "Modern Creative Agency"') || 
-                          currentJsonText.includes('"title": "Your Website"') ||
-                          currentJsonText.length < 500; // Very basic website
+  const isDefaultWebsite = currentJsonText && (
+    currentJsonText.title === "Modern Creative Agency" || 
+    currentJsonText.title === "Your Website" ||
+    currentJsonText.sitemap.length < 2 // Very basic website
+  );
 
   // Check for new website indicators
   const hasNewWebsiteIndicators = newWebsiteIndicators.some(pattern => pattern.test(userPrompt));
@@ -295,6 +365,17 @@ function analyzeUserIntent(userPrompt: string, currentJsonText: string): boolean
   }
   
   return false; // Default to modification/conversation
+}
+
+function findSectionInProject(project: any, sectionId: string): any | null {
+  for (const sitemapItem of project.sitemap) {
+    for (const section of sitemapItem.sections) {
+      if (section.id === sectionId) {
+        return section;
+      }
+    }
+  }
+  return null;
 }
 
 
