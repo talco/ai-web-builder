@@ -86,10 +86,10 @@ export default function TestimonialsWithPhotos({
 
         {/* Quote */}
         <blockquote 
-          className="text-lg md:text-xl leading-relaxed mb-6 italic"
+          className="text-lg leading-relaxed mb-6"
           style={{ color: variant === 'dark' ? '#ffffff' : colors.text }}
         >
-          "{testimonial.quote}"
+          &ldquo;{testimonial.quote}&rdquo;
         </blockquote>
 
         {/* Author Info */}

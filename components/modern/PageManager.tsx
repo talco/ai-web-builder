@@ -1,17 +1,17 @@
 "use client";
 import React, { useState } from 'react';
 import { PageMeta, NavigationItem } from '@core/siteModel';
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Card, CardContent, CardHeader, CardTitle } from "@core/components/ui/card";
+import { Button } from "@core/components/ui/button";
+import { Input } from "@core/components/ui/input";
+import { Badge } from "@core/components/ui/badge";
+import { ScrollArea } from "@core/components/ui/scroll-area";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@core/components/ui/dialog";
+import { Label } from "@core/components/ui/label";
+import { Textarea } from "@core/components/ui/textarea";
+import { Switch } from "@core/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@core/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@core/components/ui/select";
 import { 
   Plus, 
   Settings, 
@@ -476,7 +476,7 @@ function PageSettingsForm({
             <div className="flex items-center justify-between">
               <div>
                 <Label>Hide from Navigation</Label>
-                <p className="text-sm text-muted-foreground">Don't show in navigation menu</p>
+                <p className="text-sm text-muted-foreground">Don&apos;t show in navigation menu</p>
               </div>
               <Switch
                 checked={formData.settings.hideFromNavigation}

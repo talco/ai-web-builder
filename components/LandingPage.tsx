@@ -99,7 +99,7 @@ export default function LandingPage() {
           <div className="space-y-4">
             <div>
               <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-2">
-                Describe your business, website goals, and what you'd like to include:
+                Describe your business, website goals, and what you&apos;d like to include:
               </label>
               <textarea
                 id="description"
@@ -116,7 +116,7 @@ export default function LandingPage() {
                   Ready to create your website?
                 </p>
                 <p className="text-xs text-gray-500">
-                  We'll save your idea and guide you through the next steps
+                  We&apos;ll save your idea and guide you through the next steps
                 </p>
               </div>
               

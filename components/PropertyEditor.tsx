@@ -28,10 +28,22 @@ const BLOCK_SCHEMAS = {
   SERVICES_WITH_ICONS: ServicesWithIconsSchema,
 } as const;
 
+// Default values for new array items based on common schema patterns
+const DEFAULT_ARRAY_ITEMS = {
+  items: { title: '', description: '', icon: '⭐' },
+  features: { title: '', description: '', icon: '✨' },
+  services: { title: '', description: '', icon: '🔧', price: '', features: [] },
+  members: { name: '', role: '', bio: '', imageUrl: '', social: {} },
+  testimonials: { quote: '', author: '', title: '', imageUrl: '', rating: 5 },
+  images: { url: '', alt: '', caption: '' },
+  social: { linkedin: '', twitter: '', email: '', github: '' },
+};
+
 export function PropertyEditor({ section, onSectionUpdate, onClose }: PropertyEditorProps) {
   const [localData, setLocalData] = useState<any>({});
   const [isDirty, setIsDirty] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [expandedArrays, setExpandedArrays] = useState<Set<string>>(new Set());
 
   // Update local data when section changes
   useEffect(() => {
@@ -90,6 +102,51 @@ export function PropertyEditor({ section, onSectionUpdate, onClose }: PropertyEd
     }
   };
 
+  const handleArrayAdd = (arrayPath: string, arrayKey: string) => {
+    const newData = { ...localData };
+    const array = arrayPath ? newData[arrayPath][arrayKey] : newData[arrayKey];
+    
+    // Get default item based on array key
+    const defaultItem = DEFAULT_ARRAY_ITEMS[arrayKey as keyof typeof DEFAULT_ARRAY_ITEMS] || {};
+    
+    const newArray = [...array, { ...defaultItem }];
+    
+    if (arrayPath) {
+      newData[arrayPath][arrayKey] = newArray;
+    } else {
+      newData[arrayKey] = newArray;
+    }
+    
+    setLocalData(newData);
+    setIsDirty(true);
+  };
+
+  const handleArrayRemove = (arrayPath: string, arrayKey: string, index: number) => {
+    const newData = { ...localData };
+    const array = arrayPath ? newData[arrayPath][arrayKey] : newData[arrayKey];
+    
+    const newArray = array.filter((_: any, i: number) => i !== index);
+    
+    if (arrayPath) {
+      newData[arrayPath][arrayKey] = newArray;
+    } else {
+      newData[arrayKey] = newArray;
+    }
+    
+    setLocalData(newData);
+    setIsDirty(true);
+  };
+
+  const toggleArrayExpanded = (path: string) => {
+    const newExpanded = new Set(expandedArrays);
+    if (newExpanded.has(path)) {
+      newExpanded.delete(path);
+    } else {
+      newExpanded.add(path);
+    }
+    setExpandedArrays(newExpanded);
+  };
+
   const handleSave = () => {
     try {
       schema.parse(localData);
@@ -134,7 +191,7 @@ export function PropertyEditor({ section, onSectionUpdate, onClose }: PropertyEd
           <label className="block text-sm font-medium text-gray-700 mb-1">
             {key.charAt(0).toUpperCase() + key.slice(1)}
           </label>
-          {key.includes('description') || key.includes('content') || key.includes('bio') ? (
+          {key.includes('description') || key.includes('content') || key.includes('bio') || key.includes('quote') ? (
             <textarea
               value={value}
               onChange={(e) => handleFieldChange(fullPath, e.target.value)}
@@ -190,24 +247,70 @@ export function PropertyEditor({ section, onSectionUpdate, onClose }: PropertyEd
     }
     
     if (Array.isArray(value)) {
+      const isExpanded = expandedArrays.has(fullPath);
+      
       return (
         <div key={fullPath} className="mb-4">
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            {key.charAt(0).toUpperCase() + key.slice(1)}
-          </label>
-          <div className="border rounded-md p-2 bg-gray-50">
-            <p className="text-xs text-gray-600 mb-2">{value.length} items</p>
-            <button
-              type="button"
-              className="text-blue-600 text-xs hover:underline"
-              onClick={() => {
-                // TODO: Implement array editor modal
-                alert('Array editing will be implemented in a modal');
-              }}
-            >
-              Edit items
-            </button>
+          <div className="flex items-center justify-between mb-2">
+            <label className="block text-sm font-medium text-gray-700">
+              {key.charAt(0).toUpperCase() + key.slice(1)} ({value.length} items)
+            </label>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => handleArrayAdd(path, key)}
+                className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700"
+                title="Add new item"
+              >
+                + Add
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleArrayExpanded(fullPath)}
+                className="px-2 py-1 text-xs bg-gray-200 text-gray-700 rounded hover:bg-gray-300"
+              >
+                {isExpanded ? '▼ Collapse' : '▶ Expand'}
+              </button>
+            </div>
           </div>
+          
+          {isExpanded && (
+            <div className="border rounded-md p-3 bg-gray-50 space-y-3">
+              {value.map((item: any, index: number) => (
+                <div key={index} className="border border-gray-200 rounded-md p-3 bg-white">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-medium text-gray-600">Item {index + 1}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleArrayRemove(path, key, index)}
+                      className="px-2 py-1 text-xs bg-red-600 text-white rounded hover:bg-red-700"
+                      title="Remove this item"
+                    >
+                      × Remove
+                    </button>
+                  </div>
+                  {typeof item === 'object' && item !== null ? (
+                    Object.entries(item).map(([itemKey, itemValue]) => 
+                      renderField(itemKey, itemValue, `${fullPath}.${index}`)
+                    )
+                  ) : (
+                    <input
+                      type="text"
+                      value={item}
+                      onChange={(e) => handleFieldChange(`${fullPath}.${index}`, e.target.value)}
+                      className="w-full p-2 border border-gray-300 rounded-md"
+                    />
+                  )}
+                </div>
+              ))}
+              
+              {value.length === 0 && (
+                <div className="text-center py-4 text-gray-500 text-sm">
+                  No items yet. Click "Add" to create the first item.
+                </div>
+              )}
+            </div>
+          )}
         </div>
       );
     }

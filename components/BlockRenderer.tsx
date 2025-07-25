@@ -61,7 +61,7 @@ export function BlockRenderer({
       <div className="p-8 bg-red-50 border border-red-200 rounded-lg m-4">
         <div className="text-center">
           <p className="text-red-700 font-medium mb-2">
-            ⚠️ Block type "{blockType}" not implemented yet
+            ⚠️ Block type &ldquo;{blockType}&rdquo; not implemented yet
           </p>
           <p className="text-red-600 text-sm">
             This block type needs to be created in the blocks folder

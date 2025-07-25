@@ -114,7 +114,7 @@ export default function ServicesWithIcons({
           {service.features && service.features.length > 0 && (
             <div className="mb-6">
               <ul className="text-sm space-y-2">
-                {service.features.map((feature, featureIndex) => (
+                {service.features.map((feature: string, featureIndex: number) => (
                   <li 
                     key={featureIndex}
                     className="flex items-center justify-center"

@@ -66,7 +66,7 @@ export function DirectPreview({
               theme={project.theme}
               onAddBlock={onAddBlock}
               onSelectBlock={onSectionSelect}
-              selectedBlockId={selectedSectionId}
+              selectedBlockId={selectedSectionId || undefined}
             />
           </div>
         ))}

@@ -19,3 +19,6 @@ node_modules/
 .next/server/pages/
 
 # ignore .next/server/app
+
+*storybook.log
+storybook-static

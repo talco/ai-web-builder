@@ -35,10 +35,23 @@ const defaultProject = {
       id: "home-page",
       slug: "home",
       title: "Home",
+      isHomePage: true,
+      meta: {
+        title: "Home - Your New Website",
+        description: "Welcome to your new website",
+        keywords: []
+      },
+      settings: {
+        isPublished: true,
+        isProtected: false,
+        hideFromNavigation: false
+      },
+      order: 0,
       sections: [
         {
           id: "hero-section",
           blockType: "HERO" as const,
+          order: 0,
           data: {
             headline: "Welcome to Your Website",
             subheadline: "Let's build something amazing together with AI",
@@ -48,7 +61,43 @@ const defaultProject = {
         }
       ]
     }
-  ]
+  ],
+  navigation: {
+    type: "header" as const,
+    style: "professional" as const,
+    position: "top" as const,
+    items: [
+      {
+        id: "nav-home",
+        label: "Home",
+        href: "/",
+        type: "page",
+        order: 0,
+        icon: ""
+      }
+    ]
+  },
+  siteSettings: {
+    title: "Your New Website",
+    description: "A beautiful website built with AI",
+    keywords: [],
+    language: "en",
+    socialLinks: [],
+    analytics: {
+      googleAnalyticsId: "",
+      facebookPixelId: ""
+    },
+    seo: {
+      favicon: "",
+      ogImage: ""
+    },
+    performance: {
+      enableImageOptimization: true,
+      enableLazyLoading: true,
+      enableGzipCompression: true
+    }
+  },
+  templateSource: "ai-generated"
 };
 
 export default function EditorPage() {
@@ -134,26 +183,12 @@ export default function EditorPage() {
       {/* Main Editor Content */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Header */}
-        <div className="bg-white border-b border-gray-200 px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-xl font-semibold text-gray-900">Website Editor</h1>
-              <p className="text-sm text-gray-500">
-                {initialPrompt ? 'Generating your website...' : 'Build your website with AI assistance'}
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="text-sm text-green-600 bg-green-50 px-3 py-1 rounded-full">
-                ● Online
-              </span>
-            </div>
-          </div>
-        </div>
+        
 
         {/* Editor Component */}
         <div className="flex-1 min-h-0">
           <Editor 
-            initial={defaultProject} 
+            initial={defaultProject as any} 
             initialPrompt={initialPrompt}
           />
         </div>

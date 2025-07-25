@@ -8,6 +8,13 @@ import { DirectPreview } from "@/components/DirectPreview";
 import { BlockLibrary } from "@/components/modern/BlockLibrary";
 import { PageManager } from "@/components/modern/PageManager";
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable";
+import { Button } from "@core/components/ui/button";
+import { Badge } from "@core/components/ui/badge";
+import { ScrollArea } from "@core/components/ui/scroll-area";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@core/components/ui/tabs";
+import { Textarea } from "@core/components/ui/textarea";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@core/components/ui/sheet";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@core/components/ui/tooltip";
 import { 
   Plus, 
   Layout,
@@ -66,6 +73,8 @@ function generatePreviewId(jsonText: string, lastPreviewIdRef: React.MutableRefO
   return previewId;
 }
 
+type SidebarPanel = 'chat' | 'pages' | 'json' | null;
+
 function ModernEditorContent({ initialPrompt }: { initialPrompt?: string }) {
   const { 
     selectedSectionId, 
@@ -95,7 +104,7 @@ function ModernEditorContent({ initialPrompt }: { initialPrompt?: string }) {
     updateNavigation
   } = useEditor();
 
-  const [activeTab, setActiveTab] = useState("chat");
+  const [activeSidebarPanel, setActiveSidebarPanel] = useState<SidebarPanel>(null);
   const [showBlockLibrary, setShowBlockLibrary] = useState(false);
   const [blockLibraryTarget, setBlockLibraryTarget] = useState<{layoutId?: string, cellId?: string}>({});
   
@@ -244,69 +253,181 @@ function ModernEditorContent({ initialPrompt }: { initialPrompt?: string }) {
     setShowBlockLibrary(true);
   };
 
+  const toggleSidebarPanel = (panel: SidebarPanel) => {
+    setActiveSidebarPanel(activeSidebarPanel === panel ? null : panel);
+  };
+
   return (
-    <div className="h-screen bg-background">
-      {/* Header */}
-      <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="flex h-14 items-center px-4">
-          <div className="mr-4">
-            <h1 className="text-lg font-semibold">{project.title}</h1>
-          </div>
-          
-          <div className="flex items-center space-x-2">
-            <Badge variant="outline" className="gap-1">
-              <Globe className="h-3 w-3" />
-              {project.sitemap.length} {project.sitemap.length === 1 ? 'page' : 'pages'}
-            </Badge>
-            <Badge variant="outline" className="gap-1">
-              <Layout className="h-3 w-3" />
-              {currentPageBlocks.length} blocks
-            </Badge>
-          </div>
-
-          <div className="ml-auto flex items-center space-x-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => openBlockLibrary()}
-              className="gap-2"
-            >
-              <Plus className="h-4 w-4" />
-              Add Block
-            </Button>
-            <Button variant="outline" size="sm">
-              <Sparkles className="h-4 w-4 mr-2" />
-              Preview
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Content */}
-      <ResizablePanelGroup direction="horizontal" className="h-[calc(100vh-3.5rem)]">
-        {/* Left Panel - Chat/Pages/JSON */}
-        <ResizablePanel defaultSize={30} minSize={25}>
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="flex h-full flex-col">
-            <div className="border-b px-4 pt-4">
-              <TabsList className="grid w-full grid-cols-3">
-                <TabsTrigger value="chat" className="gap-2">
-                  <MessageSquare className="h-4 w-4" />
-                  AI Chat
-                </TabsTrigger>
-                <TabsTrigger value="pages" className="gap-2">
-                  <Layers3 className="h-4 w-4" />
-                  Pages
-                </TabsTrigger>
-                <TabsTrigger value="json" className="gap-2">
-                  <Code className="h-4 w-4" />
-                  JSON
-                </TabsTrigger>
-              </TabsList>
+    <TooltipProvider>
+      <div className="h-screen bg-background">
+        {/* Header */}
+        <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+          <div className="flex h-14 items-center px-4">
+            <div className="mr-4">
+              <h1 className="text-lg font-semibold">{project.title}</h1>
             </div>
 
-            {/* Chat Tab */}
-            <TabsContent value="chat" className="flex-1 flex flex-col mt-0">
-              <div className="flex-1 p-4">
+            <div className="flex items-center space-x-2">
+              <Badge variant="outline" className="gap-1">
+                <Globe className="h-3 w-3" />
+                {project.sitemap.length}{" "}
+                {project.sitemap.length === 1 ? "page" : "pages"}
+              </Badge>
+              <Badge variant="outline" className="gap-1">
+                <Layout className="h-3 w-3" />
+                {currentPageBlocks.length} blocks
+              </Badge>
+            </div>
+
+            <div className="ml-auto flex items-center space-x-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => openBlockLibrary()}
+                className="gap-2"
+              >
+                <Plus className="h-4 w-4" />
+                Add Block
+              </Button>
+              <Button variant="outline" size="sm">
+                <Sparkles className="h-4 w-4 mr-2" />
+                Preview
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex h-[calc(100vh-3.5rem)]">
+          {/* Compact Icon Sidebar */}
+          <div className="w-16 bg-muted/30 border-r flex flex-col items-center py-4 space-y-4">
+            {/* Chat Icon */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant={activeSidebarPanel === 'chat' ? 'default' : 'ghost'}
+                  size="sm"
+                  className="h-10 w-10 p-0"
+                  onClick={() => toggleSidebarPanel('chat')}
+                >
+                  <MessageSquare className="h-5 w-5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="right">
+                <p>AI Chat Assistant</p>
+              </TooltipContent>
+            </Tooltip>
+
+            {/* Pages Icon */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant={activeSidebarPanel === 'pages' ? 'default' : 'ghost'}
+                  size="sm"
+                  className="h-10 w-10 p-0"
+                  onClick={() => toggleSidebarPanel('pages')}
+                >
+                  <Layers3 className="h-5 w-5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="right">
+                <p>Page Management</p>
+              </TooltipContent>
+            </Tooltip>
+
+            {/* JSON Icon */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant={activeSidebarPanel === 'json' ? 'default' : 'ghost'}
+                  size="sm"
+                  className="h-10 w-10 p-0"
+                  onClick={() => toggleSidebarPanel('json')}
+                >
+                  <Code className="h-5 w-5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="right">
+                <p>View/Edit JSON</p>
+              </TooltipContent>
+            </Tooltip>
+
+            {/* Add Block Icon */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-10 w-10 p-0"
+                  onClick={() => openBlockLibrary()}
+                >
+                  <Plus className="h-5 w-5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="right">
+                <p>Add New Block</p>
+              </TooltipContent>
+            </Tooltip>
+          </div>
+
+          {/* Main Content Area */}
+          <div className="flex-1 flex">
+            <ResizablePanelGroup direction="horizontal" className="flex-1">
+              {/* Preview Panel */}
+              <ResizablePanel defaultSize={isPropertyEditorOpen ? 75 : 100}>
+                <div className="flex h-full flex-col">
+                  <div className="flex items-center justify-between p-4 border-b">
+                    <h2 className="text-sm font-medium flex items-center gap-2">
+                      <Globe className="h-4 w-4" />
+                      {currentPage?.title || 'Website Preview'}
+                      {currentPage?.slug && (
+                        <Badge variant="outline" className="text-xs">
+                          {currentPage.slug}
+                        </Badge>
+                      )}
+                    </h2>
+                  </div>
+                  
+                  <div className="flex-1 overflow-hidden">
+                    <DirectPreview
+                      project={project}
+                      selectedSectionId={selectedSectionId}
+                      onSectionSelect={selectSection}
+                      onSectionEdit={selectSection}
+                      onAddBlock={openBlockLibrary}
+                    />
+                  </div>
+                </div>
+              </ResizablePanel>
+
+              {/* Property Editor Panel */}
+              {isPropertyEditorOpen && selectedSection && (
+                <>
+                  <ResizableHandle />
+                  <ResizablePanel defaultSize={25} minSize={20}>
+                    <PropertyEditor
+                      section={selectedSection}
+                      onSectionUpdate={(sectionId, newData) => updateSection(sectionId, newData)}
+                      onClose={closePropertyEditor}
+                    />
+                  </ResizablePanel>
+                </>
+              )}
+            </ResizablePanelGroup>
+          </div>
+        </div>
+
+        {/* Chat Panel Sheet */}
+        <Sheet open={activeSidebarPanel === 'chat'} onOpenChange={() => setActiveSidebarPanel(null)}>
+          <SheetContent side="left" className="w-[400px] sm:w-[540px]">
+            <SheetHeader>
+              <SheetTitle className="flex items-center gap-2">
+                <MessageSquare className="h-5 w-5" />
+                AI Chat Assistant
+              </SheetTitle>
+            </SheetHeader>
+
+            <div className="flex flex-col h-[calc(100vh-8rem)] mt-6">
+              <div className="flex-1 mb-4">
                 <ScrollArea className="h-full">
                   <div className="space-y-4">
                     {chatHistory.map((message) => (
@@ -342,11 +463,11 @@ function ModernEditorContent({ initialPrompt }: { initialPrompt?: string }) {
                 </ScrollArea>
               </div>
               
-              <div className="border-t p-4">
+              <div className="border-t pt-4">
                 <div className="flex gap-2">
                   <Textarea
                     value={currentMessage}
-                                         onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setCurrentMessage(e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setCurrentMessage(e.target.value)}
                     onKeyDown={handleKeyPress}
                     placeholder="Describe what you want to change..."
                     className="resize-none"
@@ -361,10 +482,21 @@ function ModernEditorContent({ initialPrompt }: { initialPrompt?: string }) {
                   </Button>
                 </div>
               </div>
-            </TabsContent>
+            </div>
+          </SheetContent>
+        </Sheet>
 
-            {/* Pages Tab */}
-            <TabsContent value="pages" className="flex-1 flex flex-col mt-0 p-4">
+        {/* Pages Panel Sheet */}
+        <Sheet open={activeSidebarPanel === 'pages'} onOpenChange={() => setActiveSidebarPanel(null)}>
+          <SheetContent side="left" className="w-[400px] sm:w-[540px]">
+            <SheetHeader>
+              <SheetTitle className="flex items-center gap-2">
+                <Layers3 className="h-5 w-5" />
+                Page Management
+              </SheetTitle>
+            </SheetHeader>
+
+            <div className="mt-6">
               <PageManager
                 pages={project.sitemap}
                 currentPageId={currentPageId}
@@ -376,12 +508,19 @@ function ModernEditorContent({ initialPrompt }: { initialPrompt?: string }) {
                 onNavigationUpdate={updateNavigation}
                 navigation={project.navigation?.items || []}
               />
-            </TabsContent>
+            </div>
+          </SheetContent>
+        </Sheet>
 
-            {/* JSON Tab */}
-            <TabsContent value="json" className="flex-1 flex flex-col mt-0">
-              <div className="flex items-center justify-between p-4 border-b">
-                <h3 className="text-sm font-medium">Project JSON</h3>
+        {/* JSON Panel Sheet */}
+        <Sheet open={activeSidebarPanel === 'json'} onOpenChange={() => setActiveSidebarPanel(null)}>
+          <SheetContent side="left" className="w-[500px] sm:w-[600px]">
+            <SheetHeader>
+              <SheetTitle className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Code className="h-5 w-5" />
+                  Project JSON
+                </div>
                 <div className="flex gap-2">
                   <Button
                     variant="outline"
@@ -409,74 +548,31 @@ function ModernEditorContent({ initialPrompt }: { initialPrompt?: string }) {
                     Apply
                   </Button>
                 </div>
-              </div>
-              
-              <div className="flex-1 p-4">
-                <Textarea
-                  id="json-textarea"
-                  value={jsonText}
-                                     onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setJsonText(e.target.value)}
-                  className="h-full font-mono text-xs resize-none"
-                  placeholder="Project JSON will appear here..."
-                />
-              </div>
-            </TabsContent>
-          </Tabs>
-        </ResizablePanel>
-
-        <ResizableHandle />
-
-        {/* Preview Panel */}
-        <ResizablePanel defaultSize={isPropertyEditorOpen ? 45 : 70}>
-          <div className="flex h-full flex-col">
-            <div className="flex items-center justify-between p-4 border-b">
-              <h2 className="text-sm font-medium flex items-center gap-2">
-                <Globe className="h-4 w-4" />
-                {currentPage?.title || 'Website Preview'}
-                {currentPage?.slug && (
-                  <Badge variant="outline" className="text-xs">
-                    {currentPage.slug}
-                  </Badge>
-                )}
-              </h2>
-            </div>
+              </SheetTitle>
+            </SheetHeader>
             
-            <div className="flex-1 overflow-hidden">
-              <DirectPreview
-                project={project}
-                selectedSectionId={selectedSectionId}
-                onSectionSelect={selectSection}
-                onSectionEdit={selectSection}
-                onAddBlock={openBlockLibrary}
+            <div className="mt-6 h-[calc(100vh-8rem)]">
+              <Textarea
+                id="json-textarea"
+                value={jsonText}
+                onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setJsonText(e.target.value)}
+                className="h-full font-mono text-xs resize-none"
+                placeholder="Project JSON will appear here..."
               />
             </div>
-          </div>
-        </ResizablePanel>
+          </SheetContent>
+        </Sheet>
 
-        {/* Property Editor Panel */}
-        {isPropertyEditorOpen && selectedSection && (
-          <>
-            <ResizableHandle />
-            <ResizablePanel defaultSize={25} minSize={20}>
-              <PropertyEditor
-                section={selectedSection}
-                onSectionUpdate={(sectionId, newData) => updateSection(sectionId, newData)}
-                onClose={closePropertyEditor}
-              />
-            </ResizablePanel>
-          </>
-        )}
-      </ResizablePanelGroup>
-
-      {/* Block Library Modal */}
-      <BlockLibrary
-        isOpen={showBlockLibrary}
-        onClose={() => setShowBlockLibrary(false)}
-        onAddBlock={handleAddBlock}
-        targetLayoutId={blockLibraryTarget.layoutId}
-        targetCellId={blockLibraryTarget.cellId}
-      />
-    </div>
+        {/* Block Library Modal */}
+        <BlockLibrary
+          isOpen={showBlockLibrary}
+          onClose={() => setShowBlockLibrary(false)}
+          onAddBlock={handleAddBlock}
+          targetLayoutId={blockLibraryTarget.layoutId}
+          targetCellId={blockLibraryTarget.cellId}
+        />
+      </div>
+    </TooltipProvider>
   );
 }
 

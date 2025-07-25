@@ -42,7 +42,7 @@ export default function LoginPage() {
     return (
       <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
         <div className="text-center">
-          <p className="text-gray-600 mb-4">You're signed in! Redirecting to editor...</p>
+          <p className="text-gray-600 mb-4">You&apos;re signed in! Redirecting to editor...</p>
           <div className="w-8 h-8 border-2 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto"></div>
         </div>
       </div>
@@ -77,7 +77,7 @@ export default function LoginPage() {
                 Sign in to continue
               </h2>
               <p className="text-sm text-gray-600">
-                We'll create your website based on your description
+                We&apos;ll create your website based on your description
               </p>
             </div>
 

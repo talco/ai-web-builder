@@ -2,8 +2,8 @@
 import React from 'react';
 import { LayoutData, SectionMeta, Project } from '@core/siteModel';
 import { BlockRenderer } from '@/components/BlockRenderer';
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Button } from "@core/components/ui/button";
+import { Card } from "@core/components/ui/card";
 import { Plus } from "lucide-react";
 
 interface LayoutProps {

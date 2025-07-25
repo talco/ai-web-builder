@@ -1,11 +1,11 @@
 "use client";
 import React, { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardHeader, CardTitle } from "@core/components/ui/card";
+import { Button } from "@core/components/ui/button";
+import { Badge } from "@core/components/ui/badge";
+import { ScrollArea } from "@core/components/ui/scroll-area";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@core/components/ui/sheet";
+import { Input } from "@core/components/ui/input";
 import { 
   Plus, 
   Layout, 
@@ -260,7 +260,7 @@ export function BlockLibrary({
             {filteredBlocks.length === 0 && (
               <div className="text-center py-12">
                 <div className="text-muted-foreground text-sm">
-                  No blocks found matching "{searchQuery}"
+                  No blocks found matching &ldquo;{searchQuery}&rdquo;
                 </div>
                 <Button 
                   variant="ghost" 

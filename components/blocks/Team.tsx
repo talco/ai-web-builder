@@ -139,10 +139,11 @@ export default function Team({ data, variant = "light", colorOverrides = {} }: T
             <div className="flex justify-center space-x-3">
               {Object.entries(member.social).map(([platform, url]) => {
                 if (!url) return null;
+                const urlString = url as string;
                 return (
                   <a
                     key={platform}
-                    href={platform === 'email' ? `mailto:${url}` : url}
+                    href={platform === 'email' ? `mailto:${urlString}` : urlString}
                     className="p-2 rounded-full transition-all duration-200 hover:transform hover:scale-110"
                     style={{ 
                       backgroundColor: colors.accent,
@@ -241,10 +242,11 @@ export default function Team({ data, variant = "light", colorOverrides = {} }: T
                       <div className="flex space-x-3">
                         {Object.entries(member.social).map(([platform, url]) => {
                           if (!url) return null;
+                          const urlString = url as string;
                           return (
                             <a
                               key={platform}
-                              href={platform === 'email' ? `mailto:${url}` : url}
+                              href={platform === 'email' ? `mailto:${urlString}` : urlString}
                               className="p-2 rounded-full transition-all duration-200 hover:transform hover:scale-110"
                               style={{ 
                                 backgroundColor: colors.accent + '10',

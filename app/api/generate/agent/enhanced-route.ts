@@ -212,7 +212,7 @@ Be conversational but professional. Focus on practical, implementable suggestion
     console.error("Enhanced Agent API error:", error);
     return NextResponse.json({
       message: "I encountered an error while processing your request. Please try again.",
-      error: process.env.NODE_ENV === "development" ? error.message : undefined
+      error: process.env.NODE_ENV === "development" ? (error instanceof Error ? error.message : String(error)) : undefined
     });
   }
 }

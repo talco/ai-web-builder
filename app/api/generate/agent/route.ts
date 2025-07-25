@@ -97,7 +97,7 @@ Be conversational but professional. Focus on practical, implementable suggestion
 
     // Check if any tools returned website modifications
     let updatedWebsite = null;
-    let toolResults = {};
+    let toolResults: Record<string, any> = {};
 
     intermediateSteps.forEach((step: any) => {
       const [action, observation] = step;
@@ -110,31 +110,29 @@ Be conversational but professional. Focus on practical, implementable suggestion
       }
     });
 
+    // Format response with tool results
+    const responseWithTools = result.output + "\n\nTool Results:\n" + 
+      Object.entries(toolResults)
+        .map(([tool, result]) => `${tool}: ${JSON.stringify(result, null, 2)}`)
+        .join("\n");
+
     return NextResponse.json({
-      message: response,
-      toolResults,
-      website: updatedWebsite,
-      intermediateSteps: process.env.NODE_ENV === "development" ? intermediateSteps : undefined,
-      suggestions: [
-        "Ask me to analyze your website for improvements",
-        "Request specific content for your business type",
-        "Ask for color palette suggestions",
-        "Get SEO optimization recommendations"
-      ]
+      message: responseWithTools,
+      toolResults
     });
     
   } catch (error) {
     console.error("Agent API error:", error);
     return NextResponse.json({
       message: "I encountered an error while processing your request. Please try again.",
-      error: process.env.NODE_ENV === "development" ? error.message : undefined
+      error: process.env.NODE_ENV === "development" ? (error instanceof Error ? error.message : String(error)) : undefined
     });
   }
 }
 
 // Additional helper functions for the agent
 
-export async function analyzeUserRequestAndSelectTools(userPrompt: string, currentWebsite: string) {
+async function analyzeUserRequestAndSelectTools(userPrompt: string, currentWebsite: string) {
   // This function could use a smaller LLM to pre-select which tools to use
   // based on the user's request, making the agent more efficient
   

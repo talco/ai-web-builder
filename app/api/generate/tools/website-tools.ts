@@ -124,18 +124,18 @@ export class GenerateColorPaletteTool extends StructuredTool {
   async _call({ businessType, mood, baseColor, accessibility }: z.infer<typeof this.schema>) {
     const palettes = {
       professional: {
-        primary: "#2563eb",
-        secondary: "#64748b",
-        accent: "#0ea5e9",
-        background: "#f8fafc",
-        text: "#0f172a"
+        primary: "#1f2937",
+        secondary: "#374151",
+        accent: "#3b82f6",
+        background: "#f9fafb",
+        text: "#111827"
       },
       creative: {
-        primary: "#8b5cf6",
-        secondary: "#f59e0b",
+        primary: "#7c3aed",
+        secondary: "#a855f7",
         accent: "#ec4899",
-        background: "#fefbff",
-        text: "#1f2937"
+        background: "#fdf4ff",
+        text: "#581c87"
       },
       trustworthy: {
         primary: "#059669",
@@ -150,6 +150,27 @@ export class GenerateColorPaletteTool extends StructuredTool {
         accent: "#67e8f9",
         background: "#f0f9ff",
         text: "#0c4a6e"
+      },
+      energetic: {
+        primary: "#dc2626",
+        secondary: "#ea580c",
+        accent: "#f59e0b",
+        background: "#fef2f2",
+        text: "#7f1d1d"
+      },
+      modern: {
+        primary: "#0f172a",
+        secondary: "#1e293b",
+        accent: "#6366f1",
+        background: "#f8fafc",
+        text: "#020617"
+      },
+      classic: {
+        primary: "#374151",
+        secondary: "#6b7280",
+        accent: "#b91c1c",
+        background: "#f5f5f4",
+        text: "#1c1917"
       }
     };
 
@@ -250,8 +271,8 @@ export class AnalyzeResponsiveDesignTool extends StructuredTool {
   async _call({ website, breakpoints }: z.infer<typeof this.schema>) {
     try {
       const siteData = JSON.parse(website);
-      const issues = [];
-      const recommendations = [];
+      const issues: string[] = [];
+      const recommendations: string[] = [];
 
       // Check for mobile-specific considerations
       siteData.sitemap.forEach((page: any) => {

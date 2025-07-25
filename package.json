@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "export": "next export -o out",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -15,7 +17,16 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@langchain/core": "^0.3.66",
     "@langchain/openai": "^0.6.2",
+    "@radix-ui/react-dialog": "^1.1.14",
+    "@radix-ui/react-label": "^2.1.7",
+    "@radix-ui/react-scroll-area": "^1.2.9",
+    "@radix-ui/react-select": "^2.2.5",
+    "@radix-ui/react-slot": "^1.2.3",
+    "@radix-ui/react-switch": "^1.2.5",
+    "@radix-ui/react-tabs": "^1.1.12",
+    "@radix-ui/react-tooltip": "^1.2.7",
     "@supabase/supabase-js": "^2.52.0",
+    "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "langchain": "^0.3.30",
     "lucide-react": "^0.525.0",
@@ -23,16 +34,32 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "tailwind-merge": "^3.3.1",
+    "tailwindcss-animate": "^1.0.7",
     "zod": "3.23.8"
   },
   "devDependencies": {
+    "@chromatic-com/storybook": "4.0.1",
+    "@storybook/addon-a11y": "9.0.18",
+    "@storybook/addon-docs": "9.0.18",
+    "@storybook/addon-onboarding": "9.0.18",
+    "@storybook/addon-vitest": "9.0.18",
+    "@storybook/blocks": "^8.6.14",
+    "@storybook/nextjs-vite": "^9.0.18",
+    "@storybook/react": "^9.0.18",
     "@types/node": "^20.10.5",
     "@types/react": "^18.2.23",
     "@types/react-dom": "^18.2.7",
+    "@vitest/browser": "^3.2.4",
+    "@vitest/coverage-v8": "^3.2.4",
     "autoprefixer": "^10.4.0",
     "eslint": "^8.57.0",
+    "eslint-config-next": "^15.4.3",
+    "eslint-plugin-storybook": "9.0.18",
+    "playwright": "^1.54.1",
     "postcss": "^8.4.0",
+    "storybook": "9.0.18",
     "tailwindcss": "3",
-    "typescript": "^5.4.5"
+    "typescript": "^5.4.5",
+    "vitest": "^3.2.4"
   }
 }
