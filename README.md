@@ -16,15 +16,20 @@ with Google, and get a complete, editable website generated for you.
 
 ```bash
 pnpm install
-cp .env.local.example .env.local   # fill in your keys
+cp .env.local.example .env.local   # add your OPENAI_API_KEY
 pnpm dev                            # http://localhost:3000
 ```
 
-Required environment variables (`.env.local` — never commit this file):
+**Demo mode is on by default** — the app runs with a built-in demo user, no
+login, and saves to the browser (localStorage). Only `OPENAI_API_KEY` is
+needed.
 
-- `OPENAI_API_KEY` — for AI generation
+For real accounts, set in `.env.local` (never commit this file):
+
+- `NEXT_PUBLIC_DEMO_MODE=false` — require Google sign-in
 - `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` — auth + persistence
 - `NEXT_PUBLIC_SITE_URL` — OAuth redirect base URL
+- `UNSPLASH_ACCESS_KEY` (optional) — real searched photos in generated sites
 
 Database setup (profiles + projects tables, Google OAuth): see
 [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md).

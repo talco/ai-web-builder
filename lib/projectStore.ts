@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase'
 import { Project } from '@core/siteModel'
+import { isDemoMode } from '@/lib/demo'
 
 const LOCAL_KEY = 'aiwb:lastProject'
 
@@ -9,6 +10,7 @@ const LOCAL_KEY = 'aiwb:lastProject'
 
 export async function loadLastProject(userId: string): Promise<Project | null> {
   try {
+    if (isDemoMode()) throw new Error('demo mode')
     const supabase = createClient()
     const { data, error } = await supabase
       .from('projects')
@@ -40,6 +42,8 @@ export async function saveProject(
     // storage full/unavailable — Supabase below is still attempted
   }
 
+  if (isDemoMode()) return 'local'
+
   try {
     const supabase = createClient()
     const { error } = await supabase.from('projects').upsert(
@@ -61,6 +65,7 @@ export async function saveProject(
 }
 
 export async function getAccessToken(): Promise<string | null> {
+  if (isDemoMode()) return null
   try {
     const supabase = createClient()
     const { data } = await supabase.auth.getSession()

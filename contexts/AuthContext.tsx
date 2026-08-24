@@ -2,6 +2,7 @@
 import { createContext, useContext, useEffect, useState, useRef } from 'react'
 import { createClient } from '@/lib/supabase'
 import type { Profile } from '@/lib/supabase'
+import { isDemoMode, DEMO_USER } from '@/lib/demo'
 
 // Define minimal types we need
 interface User {
@@ -21,18 +22,32 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null)
-  const [profile, setProfile] = useState<Profile | null>(null)
-  const [loading, setLoading] = useState(true)
+  const demo = isDemoMode()
+  const [user, setUser] = useState<User | null>(demo ? DEMO_USER : null)
+  const [profile, setProfile] = useState<Profile | null>(
+    demo
+      ? {
+          id: DEMO_USER.id,
+          email: DEMO_USER.email,
+          full_name: DEMO_USER.user_metadata.full_name,
+          avatar_url: null,
+          created_at: '',
+          updated_at: '',
+        }
+      : null
+  )
+  const [loading, setLoading] = useState(!demo)
   const initializedRef = useRef(false)
-  const supabase = createClient()
+  // In demo mode Supabase is never touched, so missing env vars are fine
+  const supabase = demo ? null : createClient()
 
   useEffect(() => {
+    if (demo) return
     if (initializedRef.current) {
       console.log('⏭️ [AuthContext] Already initialized, skipping')
       return
     }
-    
+
     console.log('🔐 [AuthContext] Initializing auth state')
     initializedRef.current = true
     
@@ -133,6 +148,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []) // Empty dependency array - only run once
 
   const fetchProfile = async (userId: string) => {
+    if (!supabase) return
     try {
       console.log('👤 [AuthContext] Fetching profile for user:', userId)
       
@@ -171,6 +187,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   const createProfile = async (userId: string) => {
+    if (!supabase) return
     try {
       const { data: { user } } = await supabase.auth.getUser()
       
@@ -202,6 +219,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   const signInWithGoogle = async () => {
+    if (!supabase) {
+      console.log('🎭 [AuthContext] Demo mode — no sign in needed')
+      return
+    }
     try {
       console.log('🚀 [AuthContext] Starting Google sign in')
       
@@ -223,6 +244,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   const signOut = async () => {
+    if (!supabase) {
+      console.log('🎭 [AuthContext] Demo mode — nothing to sign out of')
+      return
+    }
     try {
       console.log('👋 [AuthContext] Signing out')
       
