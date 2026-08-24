@@ -2,6 +2,8 @@
 import { useAuth } from '@/contexts/AuthContext'
 import { Sidebar } from '@/components/Sidebar'
 import Editor from '@/components/Editor'
+import { loadLastProject } from '@/lib/projectStore'
+import { Project } from '@core/siteModel'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
@@ -105,6 +107,8 @@ export default function EditorPage() {
   const router = useRouter()
   const [initialPrompt, setInitialPrompt] = useState<string | undefined>(undefined)
   const [hasCheckedDescription, setHasCheckedDescription] = useState(false)
+  const [storedProject, setStoredProject] = useState<Project | null>(null)
+  const [projectLoaded, setProjectLoaded] = useState(false)
 
   console.log('🎨 [EditorPage] Rendering editor page')
   console.log('   - User:', user?.email || 'Not authenticated')
@@ -146,8 +150,22 @@ export default function EditorPage() {
     }
   }, [user, hasCheckedDescription])
 
+  // Load the user's last saved project so work survives refreshes
+  useEffect(() => {
+    if (user && !projectLoaded) {
+      loadLastProject(user.id)
+        .then(project => {
+          if (project) {
+            console.log('📂 [EditorPage] Loaded saved project:', project.title)
+            setStoredProject(project)
+          }
+        })
+        .finally(() => setProjectLoaded(true))
+    }
+  }, [user, projectLoaded])
+
   // Show loading state while checking authentication
-  if (loading || (user && !hasCheckedDescription)) {
+  if (loading || (user && (!hasCheckedDescription || !projectLoaded))) {
     return (
       <div className="flex items-center justify-center h-screen bg-gray-50">
         <div className="text-center">
@@ -187,8 +205,8 @@ export default function EditorPage() {
 
         {/* Editor Component */}
         <div className="flex-1 min-h-0">
-          <Editor 
-            initial={defaultProject as any} 
+          <Editor
+            initial={(storedProject ?? defaultProject) as any}
             initialPrompt={initialPrompt}
           />
         </div>

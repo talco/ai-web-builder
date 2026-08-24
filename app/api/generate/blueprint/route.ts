@@ -4,8 +4,11 @@ import { HumanMessage, SystemMessage, AIMessage } from "@langchain/core/messages
 import { z } from "zod";
 import { uid } from "@core/id";
 import { colorSchemas } from "@core/colorSchemas";
+import { getUserFromRequest } from "@/lib/supabaseServer";
 
-// Enhanced Zod schema for validating the generated blueprint with new templates
+// Zod schema for validating the generated blueprint.
+// `.passthrough()` keeps fields the editor relies on (navigation,
+// siteSettings, meta, settings, ...) instead of silently stripping them.
 const ProjectSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -18,15 +21,16 @@ const ProjectSchema = z.object({
     sections: z.array(z.object({
       id: z.string(),
       blockType: z.enum([
-        "HERO", "FEATURES", "CONTACT", 
-        "HERO_WITH_IMAGE", "GALLERY", "TESTIMONIALS_WITH_PHOTOS", 
-        "TEAM", "SERVICES_WITH_ICONS"
+        "HERO", "FEATURES", "CONTACT",
+        "HERO_WITH_IMAGE", "GALLERY", "TESTIMONIALS_WITH_PHOTOS",
+        "TEAM", "SERVICES_WITH_ICONS",
+        "LAYOUT", "NAVIGATION", "FOOTER"
       ]),
       variant: z.string().optional(),
       data: z.any()
-    }))
-  }))
-});
+    }).passthrough())
+  }).passthrough())
+}).passthrough();
 
 interface ChatMessage {
   id: string;
@@ -40,18 +44,29 @@ interface RequestBody {
   currentProject?: any; // New project object instead of jsonText
   selectedSectionId?: string; // For context-aware editing
   chatHistory?: ChatMessage[];
+  // Force blueprint generation (used by the editor's initial auto-generate)
+  forceNew?: boolean;
   // Keep for backward compatibility
   jsonText?: string;
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const { 
-      prompt: userPrompt, 
-      currentProject, 
+    const user = await getUserFromRequest(req);
+    if (!user) {
+      return NextResponse.json(
+        { error: "Unauthorized", message: "Please sign in to use the AI assistant." },
+        { status: 401 }
+      );
+    }
+
+    const {
+      prompt: userPrompt,
+      currentProject,
       selectedSectionId,
-      jsonText, 
-      chatHistory = [] 
+      jsonText,
+      chatHistory = [],
+      forceNew
     } = await req.json() as RequestBody;
     
     console.log('📥 [API] Received request:', {
@@ -95,7 +110,7 @@ export async function POST(req: NextRequest) {
     });
 
     // Enhanced analysis for website creation vs modification
-    const isNewWebsiteRequest = analyzeUserIntent(userPrompt, projectData);
+    const isNewWebsiteRequest = forceNew ?? analyzeUserIntent(userPrompt, projectData);
 
     let systemPrompt;
 
@@ -235,9 +250,9 @@ IMPORTANT: Return the complete updated project object, not just the changes.`;
             blueprint.theme = colorSchemas[blueprint.theme] || colorSchemas.professional;
           }
           
-          const validatedBlueprint = ProjectSchema.parse(blueprint);
+          const validatedBlueprint = withPreservedSiteChrome(ProjectSchema.parse(blueprint), projectData);
           console.log('✅ [API] Successfully validated new website blueprint');
-          
+
           const response = {
             updatedProject: validatedBlueprint,
             message: "I've created your website blueprint! Check out the preview and let me know what you'd like to adjust."
@@ -275,9 +290,9 @@ IMPORTANT: Return the complete updated project object, not just the changes.`;
             updatedProject.theme = colorSchemas[updatedProject.theme] || colorSchemas.professional;
           }
           
-          const validatedProject = ProjectSchema.parse(updatedProject);
+          const validatedProject = withPreservedSiteChrome(ProjectSchema.parse(updatedProject), projectData);
           console.log('✅ [API] Successfully validated updated project');
-          
+
           const response = {
             updatedProject: validatedProject,
             message: parsedResponse.message || "I've updated your website!"
@@ -331,10 +346,11 @@ function analyzeUserIntent(userPrompt: string, currentJsonText: any): boolean {
   ];
 
   // Check if current website is the default/demo
-  const isDefaultWebsite = currentJsonText && (
-    currentJsonText.title === "Modern Creative Agency" || 
+  const isDefaultWebsite = !currentJsonText || (
+    currentJsonText.title === "Modern Creative Agency" ||
     currentJsonText.title === "Your Website" ||
-    currentJsonText.sitemap.length < 2 // Very basic website
+    currentJsonText.title === "Your New Website" ||
+    (currentJsonText.sitemap?.length ?? 0) < 2 // Very basic website
   );
 
   // Check for new website indicators
@@ -367,9 +383,46 @@ function analyzeUserIntent(userPrompt: string, currentJsonText: any): boolean {
   return false; // Default to modification/conversation
 }
 
+// The LLM often returns only the fields it was asked for; keep the
+// navigation and site settings the editor depends on when they're missing.
+function withPreservedSiteChrome(project: any, previousProject: any): any {
+  const result = { ...project };
+
+  if (!result.navigation) {
+    result.navigation = previousProject?.navigation ?? {
+      type: "header",
+      style: "professional",
+      position: "top",
+      items: (result.sitemap ?? []).map((page: any, index: number) => ({
+        id: `nav-${page.id ?? uid()}`,
+        label: page.title ?? "Page",
+        href: index === 0 ? "/" : `/${page.slug ?? ""}`,
+        type: "internal",
+        pageId: page.id,
+        order: index,
+        isVisible: true,
+      })),
+    };
+  }
+
+  if (!result.siteSettings) {
+    result.siteSettings = previousProject?.siteSettings ?? {
+      seo: {
+        defaultTitle: result.title ?? "Website",
+        defaultDescription: result.brandVoice ?? "",
+        defaultKeywords: [],
+      },
+      performance: { imageOptimization: true, lazyLoading: true, minification: true },
+      features: { darkMode: false, multiLanguage: false, search: false, comments: false },
+    };
+  }
+
+  return result;
+}
+
 function findSectionInProject(project: any, sectionId: string): any | null {
-  for (const sitemapItem of project.sitemap) {
-    for (const section of sitemapItem.sections) {
+  for (const sitemapItem of project?.sitemap ?? []) {
+    for (const section of sitemapItem.sections ?? []) {
       if (section.id === sectionId) {
         return section;
       }

@@ -4,6 +4,7 @@ import { AgentExecutor, createOpenAIFunctionsAgent } from "langchain/agents";
 import { ChatPromptTemplate, MessagesPlaceholder } from "@langchain/core/prompts";
 import { HumanMessage, AIMessage } from "@langchain/core/messages";
 import { websiteTools } from "../tools/website-tools";
+import { getUserFromRequest } from "@/lib/supabaseServer";
 
 interface ChatMessage {
   id: string;
@@ -20,6 +21,14 @@ interface RequestBody {
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await getUserFromRequest(req);
+    if (!user) {
+      return NextResponse.json(
+        { error: "Unauthorized", message: "Please sign in to use the AI assistant." },
+        { status: 401 }
+      );
+    }
+
     const { prompt: userPrompt, jsonText, chatHistory = [] } = await req.json() as RequestBody;
     
     if (!process.env.OPENAI_API_KEY) {

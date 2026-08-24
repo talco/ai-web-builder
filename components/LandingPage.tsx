@@ -1,10 +1,6 @@
 "use client";
 import React, { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { LoginButton } from "@/components/LoginButton";
-import { SetupDiagnostic } from "@/components/SetupDiagnostic";
-import { ManualRedirectButton } from "@/components/ManualRedirectButton";
-import { AuthDebugPanel } from "@/components/AuthDebugPanel";
 import { useRouter } from "next/navigation";
 
 export default function LandingPage() {
@@ -68,7 +64,6 @@ export default function LandingPage() {
         <div className="text-center">
           <p className="text-gray-600 mb-4">Redirecting to editor...</p>
           <div className="w-8 h-8 border-2 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto"></div>
-          <ManualRedirectButton />
         </div>
       </div>
     );
@@ -173,18 +168,10 @@ export default function LandingPage() {
           </div>
         </div>
 
-        {/* Setup Diagnostic */}
-        <div className="mt-8">
-          <SetupDiagnostic />
-        </div>
-
         {/* Footer */}
         <div className="text-center mt-8 text-sm text-gray-500">
           Powered by AI • Built with Next.js & Tailwind CSS
         </div>
-
-        {/* Debug Panel */}
-        <AuthDebugPanel />
       </div>
     </div>
   );

@@ -96,7 +96,7 @@ export function EditorProvider({ children, initialProject, onProjectUpdate }: Ed
   const updateSection = useCallback((sectionId: string, newData: any) => {
     console.log(`📝 [EditorContext] Updating section ${sectionId}:`, newData);
     
-    const updatedProject = { ...project };
+    const updatedProject = structuredClone(project);
     let sectionUpdated = false;
 
     for (const page of updatedProject.sitemap) {
@@ -207,7 +207,7 @@ export function EditorProvider({ children, initialProject, onProjectUpdate }: Ed
 
   const reorderPages = useCallback((oldIndex: number, newIndex: number) => {
     console.log(`🔄 [EditorContext] Reordering pages: ${oldIndex} -> ${newIndex}`);
-    const updatedSitemap = [...project.sitemap];
+    const updatedSitemap = project.sitemap.map(page => ({ ...page }));
     const [movedPage] = updatedSitemap.splice(oldIndex, 1);
     updatedSitemap.splice(newIndex, 0, movedPage);
 
@@ -291,7 +291,7 @@ export function EditorProvider({ children, initialProject, onProjectUpdate }: Ed
     };
 
     const pageId = targetPageId || currentPageId;
-    const updatedProject = { ...project };
+    const updatedProject = structuredClone(project);
     const page = updatedProject.sitemap.find(p => p.id === pageId);
     
     if (!page) return;
@@ -320,7 +320,7 @@ export function EditorProvider({ children, initialProject, onProjectUpdate }: Ed
 
   const deleteBlock = useCallback((blockId: string) => {
     console.log(`🗑️ [EditorContext] Deleting block: ${blockId}`);
-    const updatedProject = { ...project };
+    const updatedProject = structuredClone(project);
     let blockDeleted = false;
 
     for (const page of updatedProject.sitemap) {
@@ -359,18 +359,34 @@ export function EditorProvider({ children, initialProject, onProjectUpdate }: Ed
     }
   }, [project, onProjectUpdate, selectedSectionId]);
 
+  const findSectionById = useCallback((blockId: string): SectionMeta | null => {
+    for (const page of project.sitemap) {
+      const direct = page.sections.find(s => s.id === blockId);
+      if (direct) return direct;
+      for (const section of page.sections) {
+        if (section.blockType === 'LAYOUT' && section.data?.cells) {
+          for (const cell of section.data.cells) {
+            const nested = cell.blocks?.find((s: SectionMeta) => s.id === blockId);
+            if (nested) return nested;
+          }
+        }
+      }
+    }
+    return null;
+  }, [project]);
+
   const duplicateBlock = useCallback((blockId: string) => {
     console.log(`🔄 [EditorContext] Duplicating block: ${blockId}`);
-    const sectionToDuplicate = selectedSection;
+    const sectionToDuplicate = findSectionById(blockId) ?? selectedSection;
     if (!sectionToDuplicate) return;
 
     const newBlock: SectionMeta = {
       ...sectionToDuplicate,
       id: uid(),
-      data: { ...sectionToDuplicate.data }
+      data: structuredClone(sectionToDuplicate.data)
     };
 
-    const updatedProject = { ...project };
+    const updatedProject = structuredClone(project);
     const page = updatedProject.sitemap.find(p => p.id === currentPageId);
     if (!page) return;
 
@@ -390,11 +406,11 @@ export function EditorProvider({ children, initialProject, onProjectUpdate }: Ed
 
     setProject(updatedProject);
     onProjectUpdate(updatedProject);
-  }, [project, onProjectUpdate, currentPageId, selectedSection]);
+  }, [project, onProjectUpdate, currentPageId, selectedSection, findSectionById]);
 
   const reorderBlocks = useCallback((pageId: string, oldIndex: number, newIndex: number) => {
     console.log(`🔄 [EditorContext] Reordering blocks on page ${pageId}: ${oldIndex} -> ${newIndex}`);
-    const updatedProject = { ...project };
+    const updatedProject = structuredClone(project);
     const page = updatedProject.sitemap.find(p => p.id === pageId);
     
     if (!page) return;

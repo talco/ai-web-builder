@@ -1,36 +1,55 @@
-# AI Site Builder POC
+# AI Site Builder
 
-Minimal Next.js POC for a Wix-like, AI-assisted site builder.
+AI-assisted website builder: describe your business in plain language, sign in
+with Google, and get a complete, editable website generated for you.
 
-## Quick start
+## How it works
+
+1. **Describe** your website on the landing page (`/`)
+2. **Sign in** with Google (Supabase Auth)
+3. **Generate** — the editor automatically creates your site from the description
+4. **Edit** — chat with the AI to make changes, click sections to edit properties,
+   add blocks from the library, manage pages
+5. Work is **auto-saved** (Supabase `projects` table, localStorage fallback)
+
+## Setup
 
 ```bash
-pnpm install   # or npm/yarn
-pnpm dev
+pnpm install
+cp .env.local.example .env.local   # fill in your keys
+pnpm dev                            # http://localhost:3000
 ```
 
-- Open http://localhost:3000
-- Left pane: JSON editor
-- Right pane: live preview iframe
+Required environment variables (`.env.local` — never commit this file):
 
-## What’s inside
+- `OPENAI_API_KEY` — for AI generation
+- `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` — auth + persistence
+- `NEXT_PUBLIC_SITE_URL` — OAuth redirect base URL
 
-- **`/app`** – Next.js app router pages & API routes
-- **`/components/blocks`** – Block library (Hero, Features, Contact)
+Database setup (profiles + projects tables, Google OAuth): see
+[docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md).
+
+## Project structure
+
+- **`/app`** – Next.js App Router pages & API routes
+  - `/api/generate/blueprint` – main AI generation/edit endpoint (auth required)
+- **`/components/blocks`** – Block library (Hero, Gallery, Team, Services, …)
 - **`/components/schemas`** – Zod schemas for each block
-- **`/packages/core`** – Framework-agnostic types & utils
-- **`/app/api/generate/*`** – Mock AI endpoints (replace with real LLM calls)
+- **`/contexts`** – Editor state & auth
+- **`/packages/core`** – Framework-agnostic types & utilities
+- **`/lib`** – Supabase clients & project persistence
 
-## Publish static
+## Development
 
 ```bash
-pnpm build && pnpm export
+pnpm dev              # dev server
+pnpm build            # production build
+pnpm lint             # eslint
+pnpm storybook        # component workbench
 ```
 
-Builds to `/out` so you can host on any static host.
+## Roadmap
 
-## Next steps
-- Replace mock endpoints with your AI orchestrator.
-- Add more blocks & themes.
-- Drag/drop block canvas instead of JSON textarea.
-- Auth & DB persistence (Supabase).
+- Template gallery to start from instead of a blank site
+- Targeted AI edits via typed template actions (cheaper/safer than full-project updates)
+- Static export / one-click publish of finished sites

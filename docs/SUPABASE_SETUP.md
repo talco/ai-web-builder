@@ -223,3 +223,26 @@ SELECT * FROM auth.users;
 - Validate user data on the server side
 
 Your authentication system is now ready! Users can sign in with Google and access the protected editor page. 
+## 8. Project Persistence Table
+
+The editor auto-saves websites to a `projects` table (falling back to
+localStorage until this table exists). Run this in the Supabase SQL editor:
+
+```sql
+create table if not exists public.projects (
+  id text not null,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  title text,
+  data jsonb not null,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+
+alter table public.projects enable row level security;
+
+create policy "Users manage their own projects"
+  on public.projects
+  for all
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+```

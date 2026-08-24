@@ -5,21 +5,24 @@ import { BlockRenderer } from '@/components/BlockRenderer';
 
 interface DirectPreviewProps {
   project: Project;
+  currentPageId?: string;
   selectedSectionId: string | null;
   onSectionSelect: (sectionId: string) => void;
   onSectionEdit: (sectionId: string) => void;
   onAddBlock?: (layoutId?: string, cellId?: string) => void; // New prop for adding blocks to layout cells
 }
 
-export function DirectPreview({ 
-  project, 
-  selectedSectionId, 
-  onSectionSelect, 
+export function DirectPreview({
+  project,
+  currentPageId,
+  selectedSectionId,
+  onSectionSelect,
   onSectionEdit,
-  onAddBlock 
+  onAddBlock
 }: DirectPreviewProps) {
-  // Get the current page (first page for now)
-  const currentPage = project.sitemap[0];
+  // Render the page selected in the editor, falling back to the first page
+  const currentPage =
+    project.sitemap.find(page => page.id === currentPageId) ?? project.sitemap[0];
   
   if (!currentPage) {
     return (
