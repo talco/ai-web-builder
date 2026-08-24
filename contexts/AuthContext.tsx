@@ -261,4 +261,10 @@ export function useAuth() {
     throw new Error('useAuth must be used within an AuthProvider')
   }
   return context
+}
+
+// Like useAuth, but usable outside an AuthProvider (e.g. Storybook):
+// returns null instead of throwing.
+export function useOptionalAuth() {
+  return useContext(AuthContext) ?? null
 } 

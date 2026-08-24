@@ -8,6 +8,8 @@
     "start": "next start",
     "export": "next export -o out",
     "lint": "eslint .",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build"
   },

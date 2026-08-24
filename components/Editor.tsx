@@ -2,7 +2,7 @@
 "use client";
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { Project } from "@core/siteModel";
-import { useAuth } from "@/contexts/AuthContext";
+import { useOptionalAuth } from "@/contexts/AuthContext";
 import { saveProject, getAccessToken } from "@/lib/projectStore";
 import { EditorProvider, useEditor } from "@/contexts/EditorContext";
 import { PropertyEditor } from "@/components/PropertyEditor";
@@ -608,7 +608,7 @@ function ModernEditorContent({ initialPrompt }: { initialPrompt?: string }) {
 }
 
 export default function ModernEditor({ initial, initialPrompt }: EditorProps) {
-  const { user } = useAuth();
+  const user = useOptionalAuth()?.user ?? null;
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Debounced auto-save: every project change is persisted ~1.2s after the
