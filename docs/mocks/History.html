@@ -1,0 +1,177 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+</head>
+<body>
+
+
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap">
+  <style>
+    body { margin: 0; font-family: 'Instrument Sans', system-ui, sans-serif; }
+    a { color: #4f46e5; } a:hover { color: #4338ca; }
+    .btn-outline { height: 34px; padding: 0 14px; border: 1px solid #d9dce1; border-radius: 8px; background: #ffffff; display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 500; color: #1a1d21; }
+    .rail-btn { width: 38px; height: 38px; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+  </style>
+
+<div style="width: 1440px; height: 900px; background: #ffffff; display: flex; flex-direction: column; overflow: hidden;">
+
+  <div style="height: 56px; border-bottom: 1px solid #e4e6ea; display: flex; align-items: center; padding: 0 16px; gap: 14px; flex-shrink: 0;">
+    <div style="display: flex; align-items: center; gap: 9px;">
+      <div style="width: 28px; height: 28px; background: #4f46e5; border-radius: 7px; display: flex; align-items: center; justify-content: center;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z"></path></svg>
+      </div>
+      <span style="font-size: 14px; font-weight: 700; color: #1a1d21;">SiteBuilder</span>
+    </div>
+    <div style="width: 1px; height: 22px; background: #e4e6ea;"></div>
+    <span style="font-size: 14px; font-weight: 600; color: #1a1d21;">Sunrise Bakery</span>
+    <div style="height: 26px; padding: 0 10px; border: 1px solid #e4e6ea; border-radius: 999px; display: flex; align-items: center; gap: 6px; font-size: 12px; color: #6b7280;">
+      Home
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#9aa1ab" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+    </div>
+    <div style="height: 26px; padding: 0 10px; background: #ecfdf3; border: 1px solid #c9ecd6; border-radius: 999px; display: flex; align-items: center; gap: 6px;">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"></path></svg>
+      <span style="font-size: 12px; font-weight: 600; color: #157f3c;">All checks pass</span>
+    </div>
+    <div style="margin-left: auto; display: flex; align-items: center; gap: 8px;">
+      <div class="btn-outline">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1a1d21" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>
+        Add block
+      </div>
+      <div class="btn-outline">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1a1d21" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+        Preview
+      </div>
+      <div style="height: 34px; padding: 0 16px; background: #4f46e5; border-radius: 8px; display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: #ffffff;">
+        Publish
+      </div>
+    </div>
+  </div>
+
+  <div style="flex: 1; display: flex; min-height: 0;">
+
+    <div style="width: 60px; border-right: 1px solid #e4e6ea; background: #fafafb; display: flex; flex-direction: column; align-items: center; padding: 14px 0; gap: 10px; flex-shrink: 0;">
+      <div class="rail-btn" style="background: transparent;">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+      </div>
+      <div class="rail-btn" style="background: transparent;">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l10 6-10 6L2 8z"></path><path d="M2 14l10 6 10-6"></path></svg>
+      </div>
+      <div class="rail-btn" style="background: transparent;">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><path d="M17.5 14v7"></path><path d="M14 17.5h7"></path></svg>
+      </div>
+      <div class="rail-btn" style="background: #4f46e5;">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 3"></path></svg>
+      </div>
+      <div class="rail-btn" style="background: transparent;">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="M9 12l2 2 4-4"></path></svg>
+      </div>
+    </div>
+
+    <div style="flex: 1; background: #eceef2; display: flex; justify-content: center; padding: 28px 0 0 0; overflow: hidden;">
+      <div style="width: 780px; background: #ffffff; border-radius: 10px 10px 0 0; box-shadow: 0 2px 16px rgba(20, 24, 40, 0.08); overflow: hidden; display: flex; flex-direction: column;">
+
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 18px 40px;">
+          <span style="font-size: 15px; font-weight: 700; color: #7c3f12;">Sunrise Bakery</span>
+          <div style="display: flex; gap: 22px; font-size: 12px; color: #6b7280;">
+            <span>Our breads</span><span>Story</span><span>Visit us</span>
+          </div>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 36px; padding: 30px 40px 40px 40px; background: #fdf8f1;">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 14px;">
+            <div style="font-size: 34px; font-weight: 700; color: #3d2b1a; line-height: 1.15;">Fresh bread, baked at sunrise</div>
+            <div style="font-size: 14px; color: #7a6a58; line-height: 1.6;">Small-batch sourdough, pastries and cakes from our downtown oven &mdash; every morning since 2012.</div>
+            <div style="height: 40px; width: 150px; background: #b45309; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; color: #ffffff;">See our breads</div>
+          </div>
+          <div style="width: 330px; height: 220px; border-radius: 12px; background: linear-gradient(135deg, #eab676, #b45309); display: flex; align-items: center; justify-content: center;">
+            <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#fdf8f1" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="M21 15l-5-5L5 21"></path></svg>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; padding: 34px 40px;">
+          <div style="border: 1px solid #efe7dc; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 8px;">
+            <div style="font-size: 14px; font-weight: 600; color: #3d2b1a;">Sourdough loaves</div>
+            <div style="font-size: 12px; color: #7a6a58; line-height: 1.55;">48-hour fermented, stone-baked daily.</div>
+          </div>
+          <div style="border: 1px solid #efe7dc; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 8px;">
+            <div style="font-size: 14px; font-weight: 600; color: #3d2b1a;">Custom cakes</div>
+            <div style="font-size: 12px; color: #7a6a58; line-height: 1.55;">Order three days ahead for any occasion.</div>
+          </div>
+          <div style="border: 1px solid #efe7dc; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 8px;">
+            <div style="font-size: 14px; font-weight: 600; color: #3d2b1a;">Coffee &amp; pastry</div>
+            <div style="font-size: 12px; color: #7a6a58; line-height: 1.55;">Espresso bar open from 7am on weekdays.</div>
+          </div>
+        </div>
+
+        <div style="background: #f6f1ea; padding: 28px 40px; display: flex; align-items: center; justify-content: space-between;">
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <div style="font-size: 17px; font-weight: 700; color: #3d2b1a;">Visit us this week</div>
+            <div style="font-size: 12px; color: #7a6a58;">14 Baker Street &middot; Mon&ndash;Sat, 7am&ndash;4pm</div>
+          </div>
+          <div style="height: 38px; width: 130px; background: #b45309; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; color: #ffffff;">Get in touch</div>
+        </div>
+
+      </div>
+    </div>
+
+    <div style="width: 340px; border-left: 1px solid #e4e6ea; background: #ffffff; display: flex; flex-direction: column; flex-shrink: 0;">
+      <div style="height: 48px; border-bottom: 1px solid #eceef1; display: flex; align-items: center; gap: 8px; padding: 0 16px;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1a1d21" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 3"></path></svg>
+        <span style="font-size: 13px; font-weight: 600; color: #1a1d21;">Version history</span>
+      </div>
+      <div style="flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 10px; overflow: hidden;">
+
+        <div style="border: 1.5px solid #4f46e5; background: #f5f5ff; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;">
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <span style="font-size: 13px; font-weight: 600; color: #1a1d21;">Current version</span>
+            <span style="font-size: 11px; font-weight: 600; color: #4f46e5;">Now</span>
+          </div>
+          <span style="font-size: 12px; color: #6b7280;">Fixed the &ldquo;Get in touch&rdquo; button link</span>
+          <span style="font-size: 11px; font-weight: 600; color: #157f3c; background: #ecfdf3; padding: 2px 8px; border-radius: 5px; align-self: flex-start;">Auto-fix</span>
+        </div>
+
+        <div style="border: 1px solid #eceef1; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;">
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <span style="font-size: 13px; font-weight: 600; color: #1a1d21;">Headline changed</span>
+            <span style="font-size: 11px; color: #9aa1ab;">10 min ago</span>
+          </div>
+          <span style="font-size: 12px; color: #6b7280;">&ldquo;Make the headline mention sourdough&rdquo;</span>
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <span style="font-size: 11px; font-weight: 600; color: #4f46e5; background: #f5f5ff; padding: 2px 8px; border-radius: 5px;">AI edit</span>
+            <span style="font-size: 12px; font-weight: 600; color: #4f46e5;">Restore</span>
+          </div>
+        </div>
+
+        <div style="border: 1px solid #eceef1; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;">
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <span style="font-size: 13px; font-weight: 600; color: #1a1d21;">Services reordered</span>
+            <span style="font-size: 11px; color: #9aa1ab;">32 min ago</span>
+          </div>
+          <span style="font-size: 12px; color: #6b7280;">Moved &ldquo;Custom cakes&rdquo; to second place</span>
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <span style="font-size: 11px; font-weight: 600; color: #6b7280; background: #f2f3f6; padding: 2px 8px; border-radius: 5px;">Manual edit</span>
+            <span style="font-size: 12px; font-weight: 600; color: #4f46e5;">Restore</span>
+          </div>
+        </div>
+
+        <div style="border: 1px solid #eceef1; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;">
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <span style="font-size: 13px; font-weight: 600; color: #1a1d21;">Website created</span>
+            <span style="font-size: 11px; color: #9aa1ab;">1 hour ago</span>
+          </div>
+          <span style="font-size: 12px; color: #6b7280;">Generated from your bakery description</span>
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <span style="font-size: 11px; font-weight: 600; color: #4f46e5; background: #f5f5ff; padding: 2px 8px; border-radius: 5px;">AI edit</span>
+            <span style="font-size: 12px; font-weight: 600; color: #4f46e5;">Restore</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>AI Website Builder — Screen Mocks</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap">
+  <style>
+    body { margin: 0; font-family: 'Instrument Sans', system-ui, sans-serif; background: #f4f5f7; color: #1a1d21; padding: 40px; }
+    h1 { font-size: 26px; margin: 0 0 6px 0; }
+    .sub { color: #6b7280; font-size: 14px; margin-bottom: 36px; }
+    h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 0.6px; color: #9aa1ab; margin: 40px 0 16px 0; }
+    .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+    .card { background: #fff; border: 1px solid #e4e6ea; border-radius: 12px; overflow: hidden; text-decoration: none; color: inherit; display: block; }
+    .card:hover { border-color: #4f46e5; }
+    .thumb { width: 100%; aspect-ratio: 1440 / 900; overflow: hidden; position: relative; background: #eceef2; }
+    .thumb iframe { width: 1440px; height: 900px; border: 0; transform-origin: top left; position: absolute; top: 0; left: 0; pointer-events: none; }
+    .label { padding: 12px 16px; font-size: 14px; font-weight: 600; border-top: 1px solid #eceef1; }
+    .label span { display: block; font-size: 12px; font-weight: 400; color: #6b7280; margin-top: 2px; }
+    .badge { display: inline-block; font-size: 10px; font-weight: 700; color: #4f46e5; background: #f5f5ff; border-radius: 4px; padding: 2px 6px; margin-left: 6px; vertical-align: 1px; }
+  </style>
+</head>
+<body>
+  <h1>AI Website Builder — Screen Mocks</h1>
+  <div class="sub">Click any screen to open it full size (1440&times;900). Sample content: &ldquo;Sunrise Bakery&rdquo;.</div>
+
+  <h2>Entry flow</h2>
+  <div class="row">
+    <a class="card" href="Landing.html"><div class="thumb"><iframe src="Landing.html" scrolling="no"></iframe></div><div class="label">1 &middot; Landing<span>Describe your website</span></div></a>
+    <a class="card" href="Login.html"><div class="thumb"><iframe src="Login.html" scrolling="no"></iframe></div><div class="label">2 &middot; Sign in<span>Google auth with the idea recapped</span></div></a>
+    <a class="card" href="Preview.html"><div class="thumb"><iframe src="Preview.html" scrolling="no"></iframe></div><div class="label">Published site<span>What visitors see</span></div></a>
+  </div>
+
+  <h2>Editor (today)</h2>
+  <div class="row">
+    <a class="card" href="Main.html"><div class="thumb"><iframe src="Main.html" scrolling="no"></iframe></div><div class="label">3 &middot; Editor<span>Canvas + health chip in the header</span></div></a>
+    <a class="card" href="EditorChat.html"><div class="thumb"><iframe src="EditorChat.html" scrolling="no"></iframe></div><div class="label">4 &middot; AI chat<span>Generate and edit by conversation</span></div></a>
+    <a class="card" href="EditorProperties.html"><div class="thumb"><iframe src="EditorProperties.html" scrolling="no"></iframe></div><div class="label">5 &middot; Edit a section<span>Hero selected, properties panel</span></div></a>
+  </div>
+
+  <h2>Site health (planned)</h2>
+  <div class="row">
+    <a class="card" href="EditorIssues.html"><div class="thumb"><iframe src="EditorIssues.html" scrolling="no"></iframe></div><div class="label">6 &middot; Site health<span class="badge">NEW</span><span>Issues with one-click fixes</span></div></a>
+    <a class="card" href="PublishGate.html"><div class="thumb"><iframe src="PublishGate.html" scrolling="no"></iframe></div><div class="label">7 &middot; Publish check<span class="badge">NEW</span><span>Pre-publish gate</span></div></a>
+    <a class="card" href="History.html"><div class="thumb"><iframe src="History.html" scrolling="no"></iframe></div><div class="label">8 &middot; Version history<span class="badge">NEW</span><span>Every change, restorable</span></div></a>
+  </div>
+
+  <script>
+    // Scale each 1440px iframe down to its card width
+    function fit() {
+      document.querySelectorAll('.thumb').forEach(function (t) {
+        var f = t.querySelector('iframe');
+        f.style.transform = 'scale(' + (t.clientWidth / 1440) + ')';
+      });
+    }
+    window.addEventListener('resize', fit);
+    fit();
+  </script>
+</body>
+</html>
