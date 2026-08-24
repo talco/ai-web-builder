@@ -1,5 +1,6 @@
 import { ChatOpenAI } from "@langchain/openai";
 import { z } from "zod";
+import { zodToJsonSchema } from "zod-to-json-schema";
 import { Project, PageMeta, SectionMeta } from "@core/siteModel";
 import { colorSchemas } from "@core/colorSchemas";
 import { uid } from "@core/id";
@@ -115,26 +116,64 @@ const SectionContentSchemas = {
   }),
 } as const;
 
-function makeLLM() {
-  return new ChatOpenAI({
+// One structured LLM call: OpenAI JSON mode, then parse + zod-validate
+// ourselves, with a single corrective retry. Deliberately avoids LangChain's
+// structured-output parsers, whose failures are opaque ("Failed to parse").
+async function structuredCall(
+  schema: z.ZodTypeAny,
+  name: string,
+  system: string,
+  human: string
+): Promise<any> {
+  const llm = new ChatOpenAI({
     modelName: "gpt-4o-mini",
     temperature: 0.7,
+    maxTokens: 4000,
     openAIApiKey: process.env.OPENAI_API_KEY,
+    modelKwargs: { response_format: { type: "json_object" } },
   });
+
+  const systemWithSchema = `${system}
+
+Respond with a single JSON object only (no markdown, no commentary) that matches this JSON Schema:
+${JSON.stringify(zodToJsonSchema(schema))}`;
+
+  let lastError: Error = new Error(`${name}: no attempts made`);
+  const messages: [string, string][] = [
+    ["system", systemWithSchema],
+    ["human", human],
+  ];
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = await llm.invoke(messages);
+    const text = typeof res.content === "string" ? res.content : JSON.stringify(res.content);
+    try {
+      const parsed = JSON.parse(text);
+      const valid = schema.safeParse(parsed);
+      if (valid.success) return valid.data;
+      lastError = new Error(
+        `${name} failed validation: ${valid.error.issues
+          .slice(0, 3)
+          .map((i) => `${i.path.join(".")}: ${i.message}`)
+          .join("; ")}`
+      );
+    } catch {
+      lastError = new Error(`${name} returned invalid JSON (possibly truncated)`);
+    }
+    console.warn(`⚠️ [engine] ${lastError.message} — retrying (${attempt + 1}/2)`);
+    messages.push([
+      "human",
+      `Your previous answer was rejected: ${lastError.message}. Respond again with ONLY the corrected JSON object.`,
+    ]);
+  }
+  throw lastError;
 }
 
 async function generatePlan(brief: string): Promise<Plan> {
-  // withStructuredOutput's generics defeat tsc here; validity is enforced at
-  // runtime by the zod schema itself.
-  const llm: { invoke: (messages: [string, string][]) => Promise<any> } =
-    (makeLLM() as any).withStructuredOutput(PlanSchema, {
-      name: "website_plan",
-      method: "functionCalling",
-    });
-  return llm.invoke([
-    [
-      "system",
-      `You are a website strategist. Design the structure of a website for the business described by the user.
+  return structuredCall(
+    PlanSchema,
+    "website plan",
+    `You are a website strategist. Design the structure of a website for the business described by the user.
 
 Rules:
 - Default to ONE page unless the brief clearly needs more.
@@ -143,9 +182,8 @@ Rules:
 - GALLERY only for visual businesses (food, design, photography, spaces).
 - TEAM only when people are the product (agencies, clinics, trainers).
 - The theme must match the business's character.`,
-    ],
-    ["human", brief],
-  ]);
+    brief
+  );
 }
 
 async function generateSectionContent(
@@ -153,18 +191,10 @@ async function generateSectionContent(
   plan: Plan,
   section: PlannedSection
 ): Promise<any> {
-  const schema = SectionContentSchemas[section.blockType];
-  // any-cast: withStructuredOutput over a union of zod schemas sends tsc into
-  // infinitely deep type instantiation; the schema still validates at runtime.
-  const llm: { invoke: (messages: [string, string][]) => Promise<any> } =
-    (makeLLM() as any).withStructuredOutput(schema, {
-      name: "section_content",
-      method: "functionCalling",
-    });
-  return llm.invoke([
-    [
-      "system",
-      `You write website content for "${plan.title}" (${plan.industry}).
+  return structuredCall(
+    SectionContentSchemas[section.blockType],
+    `${section.blockType} content`,
+    `You write website content for "${plan.title}" (${plan.industry}).
 Brand voice: ${plan.brandVoice}
 
 You are writing ONE section of type ${section.blockType}.
@@ -174,9 +204,8 @@ Rules:
 - Be specific to this business. Use real details from the brief; never invent prices, addresses or dates — leave those out rather than making them up.
 - No generic filler like "Welcome to our website" or "quality meets tradition".
 - Image queries must be concrete and visual (e.g. "sourdough bread rustic oven", not "bakery vibes").`,
-    ],
-    ["human", `The business, as described by its owner:\n\n${brief}`],
-  ]);
+    `The business, as described by its owner:\n\n${brief}`
+  );
 }
 
 async function toSectionData(blockType: PlannedSection["blockType"], content: any): Promise<any> {
@@ -248,20 +277,37 @@ async function toSectionData(blockType: PlannedSection["blockType"], content: an
   }
 }
 
-export async function generateWebsite(brief: string): Promise<{ project: Project; summary: string }> {
+const SECTION_LABELS: Record<PlannedSection["blockType"], string> = {
+  HERO_WITH_IMAGE: "Hero",
+  SERVICES_WITH_ICONS: "Services",
+  GALLERY: "Gallery",
+  TESTIMONIALS_WITH_PHOTOS: "Testimonials",
+  TEAM: "Team",
+  CONTACT: "Contact",
+};
+
+export async function generateWebsite(
+  brief: string,
+  onProgress?: (message: string) => void
+): Promise<{ project: Project; summary: string }> {
+  onProgress?.("Reading your description and planning the site…");
   const plan = await generatePlan(brief);
   console.log(`🧠 [engine] Plan: "${plan.title}" (${plan.industry}), theme ${plan.theme}, ${plan.pages.length} page(s)`);
+  const totalSections = plan.pages.reduce((n, p) => n + p.sections.length, 0);
+  onProgress?.(`Planned "${plan.title}" — ${totalSections} sections, ${plan.theme} look. Writing the content…`);
 
   const pages: PageMeta[] = await Promise.all(
     plan.pages.map(async (page, pageIndex): Promise<PageMeta> => {
       const sections: SectionMeta[] = await Promise.all(
         page.sections.map(async (section, sectionIndex): Promise<SectionMeta> => {
           const content = await generateSectionContent(brief, plan, section);
+          const data = await toSectionData(section.blockType, content);
+          onProgress?.(`✓ ${SECTION_LABELS[section.blockType]} section written`);
           return {
             id: uid(),
             blockType: section.blockType,
             variant: "light",
-            data: await toSectionData(section.blockType, content),
+            data,
             order: sectionIndex,
           };
         })

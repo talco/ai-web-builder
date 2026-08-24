@@ -178,6 +178,47 @@ function ModernEditorContent({ initialPrompt }: { initialPrompt?: string }) {
         }),
       });
 
+      if (response.ok && response.headers.get("content-type")?.includes("x-ndjson") && response.body) {
+        // Streaming generation: show build progress live in the chat
+        const progressId = `progress-${Date.now()}`;
+        const progressLines: string[] = [];
+        setChatHistory(prev => [...prev, {
+          id: progressId,
+          role: "assistant",
+          content: "Starting…",
+          timestamp: new Date(),
+        }]);
+        const setProgressContent = (content: string) =>
+          setChatHistory(prev => prev.map(m => (m.id === progressId ? { ...m, content } : m)));
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let newlineIndex;
+          while ((newlineIndex = buffer.indexOf("\n")) >= 0) {
+            const line = buffer.slice(0, newlineIndex).trim();
+            buffer = buffer.slice(newlineIndex + 1);
+            if (!line) continue;
+            let event: any;
+            try { event = JSON.parse(line); } catch { continue; }
+            if (event.type === "progress") {
+              progressLines.push(event.message);
+              setProgressContent(progressLines.join("\n"));
+            } else if (event.type === "done") {
+              if (event.updatedProject) updateProject(event.updatedProject);
+              setProgressContent(event.message || "Your website is ready!");
+            } else if (event.type === "error") {
+              setProgressContent(event.message || "Something went wrong while building your website.");
+            }
+          }
+        }
+        return;
+      }
+
       const data = await response.json().catch(() => null);
 
       if (!response.ok) {
@@ -469,7 +510,7 @@ function ModernEditorContent({ initialPrompt }: { initialPrompt?: string }) {
                         }`}
                       >
                         <div
-                          className={`max-w-[80%] rounded-lg px-3 py-2 text-sm ${
+                          className={`max-w-[80%] rounded-lg px-3 py-2 text-sm whitespace-pre-line ${
                             message.role === "user"
                               ? "bg-primary text-primary-foreground"
                               : "bg-muted"

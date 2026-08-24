@@ -117,20 +117,40 @@ export async function POST(req: NextRequest) {
     const isNewWebsiteRequest = forceNew ?? analyzeUserIntent(userPrompt, projectData);
 
     if (isNewWebsiteRequest) {
-      // Structured multi-step pipeline: plan → per-section content → real images
-      try {
-        const { project, summary } = await generateWebsite(userPrompt);
-        console.log('✅ [API] Engine generated website:', project.title);
-        return NextResponse.json({ updatedProject: project, message: summary });
-      } catch (engineError) {
-        console.error("Website generation failed:", engineError);
-        return NextResponse.json({
-          message: friendlyAIError(
-            engineError,
-            "I couldn't finish building your website just now. Could you tell me a bit more about your business — what it does and who it's for — and I'll try again?"
-          )
-        });
-      }
+      // Structured multi-step pipeline: plan → per-section content → real
+      // images. Progress is streamed to the client as NDJSON lines so the
+      // chat can show the build happening live.
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        async start(controller) {
+          const send = (event: object) =>
+            controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
+          try {
+            const { project, summary } = await generateWebsite(userPrompt, (message) =>
+              send({ type: "progress", message })
+            );
+            console.log('✅ [API] Engine generated website:', project.title);
+            send({ type: "done", updatedProject: project, message: summary });
+          } catch (engineError) {
+            console.error("Website generation failed:", engineError);
+            send({
+              type: "error",
+              message: friendlyAIError(
+                engineError,
+                "I couldn't finish building your website just now. Could you tell me a bit more about your business — what it does and who it's for — and I'll try again?"
+              ),
+            });
+          } finally {
+            controller.close();
+          }
+        },
+      });
+      return new Response(stream, {
+        headers: {
+          "Content-Type": "application/x-ndjson; charset=utf-8",
+          "Cache-Control": "no-cache",
+        },
+      });
     }
 
     let systemPrompt;
