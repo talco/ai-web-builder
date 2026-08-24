@@ -98,7 +98,10 @@ export async function POST(req: NextRequest) {
     
     if (!process.env.OPENAI_API_KEY) {
       return NextResponse.json(
-        { error: "OpenAI API key not configured" },
+        {
+          error: "OpenAI API key not configured",
+          message: "No OpenAI API key is configured. Add OPENAI_API_KEY to .env.local and restart the dev server."
+        },
         { status: 500 }
       );
     }
@@ -122,7 +125,10 @@ export async function POST(req: NextRequest) {
       } catch (engineError) {
         console.error("Website generation failed:", engineError);
         return NextResponse.json({
-          message: "I couldn't finish building your website just now. Could you tell me a bit more about your business — what it does and who it's for — and I'll try again?"
+          message: friendlyAIError(
+            engineError,
+            "I couldn't finish building your website just now. Could you tell me a bit more about your business — what it does and who it's for — and I'll try again?"
+          )
         });
       }
     }
@@ -235,9 +241,33 @@ IMPORTANT: Return the complete updated project object, not just the changes.`;
   } catch (error) {
     console.error("Blueprint API error:", error);
     return NextResponse.json({
-      message: "I'm sorry, I encountered an error. Could you try rephrasing your request?"
+      message: friendlyAIError(
+        error,
+        "I'm sorry, I encountered an error. Could you try rephrasing your request?"
+      )
     });
   }
+}
+
+// Turn common AI-provider failures into messages that say what is actually
+// wrong, instead of a generic apology. In development the raw error is
+// appended so the cause is visible right in the chat.
+function friendlyAIError(error: unknown, fallback: string): string {
+  const raw = error instanceof Error ? error.message : String(error);
+
+  if (/invalid[_ ]api[_ ]key|incorrect api key|Unauthorized|\b401\b/i.test(raw)) {
+    return "I can't reach the AI provider: the OpenAI API key was rejected. Check OPENAI_API_KEY in .env.local and restart the dev server.";
+  }
+  if (/insufficient_quota|exceeded your current quota|rate limit|\b429\b/i.test(raw)) {
+    return "The OpenAI account is rate-limited or out of credits right now. Check your OpenAI billing, or try again in a minute.";
+  }
+  if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|fetch failed|network/i.test(raw)) {
+    return "I couldn't reach the AI provider — the server running this app has no network access to api.openai.com right now.";
+  }
+  if (process.env.NODE_ENV === "development") {
+    return `${fallback}\n\nDeveloper detail: ${raw.slice(0, 300)}`;
+  }
+  return fallback;
 }
 
 // Enhanced function to determine if this is a new website request

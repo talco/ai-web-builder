@@ -39,12 +39,12 @@ const PlanSchema = z.object({
                 .describe("What this section must achieve for a visitor, one sentence"),
             })
           )
-          .min(3)
-          .max(6),
+          .min(1)
+          .describe("3 to 6 sections"),
       })
     )
     .min(1)
-    .max(2),
+    .describe("1 page unless the brief clearly needs more, at most 2"),
 });
 type Plan = z.infer<typeof PlanSchema>;
 type PlannedSection = Plan["pages"][number]["sections"][number];
@@ -74,13 +74,12 @@ const SectionContentSchemas = {
           emoji: z.string().describe("A single emoji representing this service"),
         })
       )
-      .min(3)
-      .max(6),
+      .describe("3 to 6 services"),
   }),
   GALLERY: z.object({
     title: z.string(),
     description: z.string(),
-    images: z.array(ImageRequest).min(4).max(6),
+    images: z.array(ImageRequest).describe("4 to 6 images"),
   }),
   TESTIMONIALS_WITH_PHOTOS: z.object({
     title: z.string(),
@@ -90,12 +89,11 @@ const SectionContentSchemas = {
           quote: z.string().describe("Sounds like a real person, mentions something specific"),
           author: z.string().describe("A plausible full name"),
           role: z.string().describe("e.g. 'Regular customer' or their job"),
-          rating: z.number().min(4).max(5),
+          rating: z.number().describe("4 or 5"),
           portrait: ImageRequest,
         })
       )
-      .min(2)
-      .max(4),
+      .describe("2 to 4 testimonials"),
   }),
   TEAM: z.object({
     title: z.string(),
@@ -109,8 +107,7 @@ const SectionContentSchemas = {
           portrait: ImageRequest,
         })
       )
-      .min(2)
-      .max(4),
+      .describe("2 to 4 members"),
   }),
   CONTACT: z.object({
     title: z.string(),
@@ -130,7 +127,10 @@ async function generatePlan(brief: string): Promise<Plan> {
   // withStructuredOutput's generics defeat tsc here; validity is enforced at
   // runtime by the zod schema itself.
   const llm: { invoke: (messages: [string, string][]) => Promise<any> } =
-    makeLLM().withStructuredOutput(PlanSchema, { name: "website_plan" });
+    (makeLLM() as any).withStructuredOutput(PlanSchema, {
+      name: "website_plan",
+      method: "functionCalling",
+    });
   return llm.invoke([
     [
       "system",
@@ -157,7 +157,10 @@ async function generateSectionContent(
   // any-cast: withStructuredOutput over a union of zod schemas sends tsc into
   // infinitely deep type instantiation; the schema still validates at runtime.
   const llm: { invoke: (messages: [string, string][]) => Promise<any> } =
-    (makeLLM() as any).withStructuredOutput(schema, { name: "section_content" });
+    (makeLLM() as any).withStructuredOutput(schema, {
+      name: "section_content",
+      method: "functionCalling",
+    });
   return llm.invoke([
     [
       "system",
@@ -192,7 +195,7 @@ async function toSectionData(blockType: PlannedSection["blockType"], content: an
         title: content.title,
         description: content.description,
         layout: "grid",
-        services: content.services.map((s: any) => ({
+        services: content.services.slice(0, 6).map((s: any) => ({
           title: s.title,
           description: s.description,
           icon: { type: "emoji", src: s.emoji, alt: `${s.title} icon` },
@@ -205,7 +208,7 @@ async function toSectionData(blockType: PlannedSection["blockType"], content: an
         layout: "grid",
         columns: 3,
         images: await Promise.all(
-          content.images.map((img: any) => resolveImage(img.query, img.alt, 600, 400))
+          content.images.slice(0, 6).map((img: any) => resolveImage(img.query, img.alt, 600, 400))
         ),
       };
     case "TESTIMONIALS_WITH_PHOTOS":
@@ -213,11 +216,11 @@ async function toSectionData(blockType: PlannedSection["blockType"], content: an
         title: content.title,
         layout: "grid",
         testimonials: await Promise.all(
-          content.testimonials.map(async (t: any) => ({
+          content.testimonials.slice(0, 4).map(async (t: any) => ({
             quote: t.quote,
             author: t.author,
             role: t.role,
-            rating: t.rating,
+            rating: Math.min(5, Math.max(1, Math.round(t.rating ?? 5))),
             image: await resolveImage(t.portrait.query, t.portrait.alt, 400, 400, "portrait"),
           }))
         ),
@@ -228,7 +231,7 @@ async function toSectionData(blockType: PlannedSection["blockType"], content: an
         description: content.description,
         layout: "grid",
         members: await Promise.all(
-          content.members.map(async (m: any) => ({
+          content.members.slice(0, 4).map(async (m: any) => ({
             name: m.name,
             role: m.role,
             bio: m.bio,
