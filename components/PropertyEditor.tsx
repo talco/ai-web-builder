@@ -306,7 +306,7 @@ export function PropertyEditor({ section, onSectionUpdate, onClose }: PropertyEd
               
               {value.length === 0 && (
                 <div className="text-center py-4 text-gray-500 text-sm">
-                  No items yet. Click "Add" to create the first item.
+                  No items yet. Click &ldquo;Add&rdquo; to create the first item.
                 </div>
               )}
             </div>

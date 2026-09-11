@@ -1,7 +1,7 @@
 "use client";
 import { BlockRenderer } from "@/components/BlockRenderer";
 import { Project } from "@core/siteModel";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 function getProject(id: string): Project | null {
@@ -15,7 +15,21 @@ function getProject(id: string): Project | null {
   }
 }
 
-export default function Preview() {
+export default function PreviewPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center h-screen">
+          <div className="text-gray-500">Loading preview...</div>
+        </div>
+      }
+    >
+      <Preview />
+    </Suspense>
+  );
+}
+
+function Preview() {
   const searchParams = useSearchParams();
   const [project, setProject] = useState<Project | null>(null);
   const [loading, setLoading] = useState(true);
@@ -47,7 +61,8 @@ export default function Preview() {
     );
   }
 
-  const home = project.sitemap[0];
+  const pageId = searchParams.get("page");
+  const home = project.sitemap.find(p => p.id === pageId) ?? project.sitemap[0];
   if (!home || !home.sections) {
     return (
       <div className="flex items-center justify-center h-screen">

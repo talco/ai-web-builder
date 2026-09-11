@@ -22,3 +22,9 @@ node_modules/
 
 *storybook.log
 storybook-static
+
+# TypeScript incremental build info
+*.tsbuildinfo
+
+# local env files (contain secrets)
+.env*.local

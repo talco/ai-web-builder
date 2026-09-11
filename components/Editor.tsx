@@ -1,7 +1,9 @@
 // components/Editor.tsx
 "use client";
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import { Project } from "@core/siteModel";
+import { useOptionalAuth } from "@/contexts/AuthContext";
+import { saveProject, getAccessToken } from "@/lib/projectStore";
 import { EditorProvider, useEditor } from "@/contexts/EditorContext";
 import { PropertyEditor } from "@/components/PropertyEditor";
 import { DirectPreview } from "@/components/DirectPreview";
@@ -145,41 +147,83 @@ function ModernEditorContent({ initialPrompt }: { initialPrompt?: string }) {
   // Get current page blocks for block management
   const currentPageBlocks = currentPage?.sections || [];
 
-  const handleSendMessage = async () => {
-    if (!currentMessage.trim() || loading) return;
+  const sendPrompt = useCallback(async (prompt: string, options?: { forceNew?: boolean }) => {
+    if (!prompt.trim() || loading) return;
 
     const userMessage: ChatMessage = {
       id: Date.now().toString(),
       role: "user",
-      content: currentMessage,
+      content: prompt,
       timestamp: new Date(),
     };
 
     setChatHistory(prev => [...prev, userMessage]);
-    setCurrentMessage("");
     setLoading(true);
 
     try {
-      const context = getContextForChat();
-      console.log(`🤖 [Chat] Sending message with context:`, context);
+      const token = await getAccessToken();
 
       const response = await fetch("/api/generate/blueprint", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
-          prompt: currentMessage,
+          prompt,
           currentProject: project,
           selectedSectionId: selectedSectionId,
-          context: context
+          chatHistory: chatHistory,
+          forceNew: options?.forceNew,
         }),
       });
 
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
+      if (response.ok && response.headers.get("content-type")?.includes("x-ndjson") && response.body) {
+        // Streaming generation: show build progress live in the chat
+        const progressId = `progress-${Date.now()}`;
+        const progressLines: string[] = [];
+        setChatHistory(prev => [...prev, {
+          id: progressId,
+          role: "assistant",
+          content: "Starting…",
+          timestamp: new Date(),
+        }]);
+        const setProgressContent = (content: string) =>
+          setChatHistory(prev => prev.map(m => (m.id === progressId ? { ...m, content } : m)));
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let newlineIndex;
+          while ((newlineIndex = buffer.indexOf("\n")) >= 0) {
+            const line = buffer.slice(0, newlineIndex).trim();
+            buffer = buffer.slice(newlineIndex + 1);
+            if (!line) continue;
+            let event: any;
+            try { event = JSON.parse(line); } catch { continue; }
+            if (event.type === "progress") {
+              progressLines.push(event.message);
+              setProgressContent(progressLines.join("\n"));
+            } else if (event.type === "done") {
+              if (event.updatedProject) updateProject(event.updatedProject);
+              setProgressContent(event.message || "Your website is ready!");
+            } else if (event.type === "error") {
+              setProgressContent(event.message || "Something went wrong while building your website.");
+            }
+          }
+        }
+        return;
       }
 
-      const data = await response.json();
-      console.log(`✅ [Chat] Received response:`, data);
+      const data = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        throw new Error(data?.message || data?.error || `HTTP error! status: ${response.status}`);
+      }
 
       if (data.updatedProject) {
         updateProject(data.updatedProject);
@@ -198,13 +242,40 @@ function ModernEditorContent({ initialPrompt }: { initialPrompt?: string }) {
       const errorMessage: ChatMessage = {
         id: (Date.now() + 1).toString(),
         role: "assistant",
-        content: "I'm sorry, I encountered an error. Could you try rephrasing your request?",
+        content: error instanceof Error && error.message && !error.message.startsWith("HTTP")
+          ? error.message
+          : "I'm sorry, I encountered an error. Could you try rephrasing your request?",
         timestamp: new Date(),
       };
       setChatHistory(prev => [...prev, errorMessage]);
     } finally {
       setLoading(false);
     }
+  }, [loading, project, selectedSectionId, chatHistory, updateProject]);
+
+  const handleSendMessage = async () => {
+    const message = currentMessage;
+    setCurrentMessage("");
+    await sendPrompt(message);
+  };
+
+  // Auto-generate the website from the description entered on the landing page
+  const autoGeneratedRef = useRef(false);
+  useEffect(() => {
+    if (initialPrompt && !autoGeneratedRef.current) {
+      autoGeneratedRef.current = true;
+      setActiveSidebarPanel('chat');
+      sendPrompt(initialPrompt, { forceNew: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialPrompt]);
+
+  const openPreview = () => {
+    const jsonText = JSON.stringify(project);
+    const previewId = generatePreviewId(jsonText, lastPreviewIdRef);
+    // The debounced path reuses an ID without re-storing; always store latest data
+    sessionStorage.setItem(previewId, jsonText);
+    window.open(`/preview?id=${previewId}&page=${currentPageId}`, "_blank");
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -289,7 +360,7 @@ function ModernEditorContent({ initialPrompt }: { initialPrompt?: string }) {
                 <Plus className="h-4 w-4" />
                 Add Block
               </Button>
-              <Button variant="outline" size="sm">
+              <Button variant="outline" size="sm" onClick={openPreview}>
                 <Sparkles className="h-4 w-4 mr-2" />
                 Preview
               </Button>
@@ -390,6 +461,7 @@ function ModernEditorContent({ initialPrompt }: { initialPrompt?: string }) {
                   <div className="flex-1 overflow-hidden">
                     <DirectPreview
                       project={project}
+                      currentPageId={currentPageId}
                       selectedSectionId={selectedSectionId}
                       onSectionSelect={selectSection}
                       onSectionEdit={selectSection}
@@ -438,7 +510,7 @@ function ModernEditorContent({ initialPrompt }: { initialPrompt?: string }) {
                         }`}
                       >
                         <div
-                          className={`max-w-[80%] rounded-lg px-3 py-2 text-sm ${
+                          className={`max-w-[80%] rounded-lg px-3 py-2 text-sm whitespace-pre-line ${
                             message.role === "user"
                               ? "bg-primary text-primary-foreground"
                               : "bg-muted"
@@ -577,12 +649,30 @@ function ModernEditorContent({ initialPrompt }: { initialPrompt?: string }) {
 }
 
 export default function ModernEditor({ initial, initialPrompt }: EditorProps) {
+  const user = useOptionalAuth()?.user ?? null;
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Debounced auto-save: every project change is persisted ~1.2s after the
+  // last edit (Supabase when the projects table exists, localStorage otherwise).
+  const handleProjectUpdate = useCallback((project: Project) => {
+    if (!user) return;
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(async () => {
+      const target = await saveProject(user.id, project);
+      console.log(`💾 [Editor] Project "${project.title}" saved (${target})`);
+    }, 1200);
+  }, [user]);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
+  }, []);
+
   return (
-    <EditorProvider 
-      initialProject={initial} 
-      onProjectUpdate={(project) => {
-        console.log('🔄 Project updated:', project.title);
-      }}
+    <EditorProvider
+      initialProject={initial}
+      onProjectUpdate={handleProjectUpdate}
     >
       <ModernEditorContent initialPrompt={initialPrompt} />
     </EditorProvider>

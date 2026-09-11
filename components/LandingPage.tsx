@@ -1,10 +1,7 @@
 "use client";
 import React, { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { LoginButton } from "@/components/LoginButton";
-import { SetupDiagnostic } from "@/components/SetupDiagnostic";
-import { ManualRedirectButton } from "@/components/ManualRedirectButton";
-import { AuthDebugPanel } from "@/components/AuthDebugPanel";
+import { isDemoMode } from "@/lib/demo";
 import { useRouter } from "next/navigation";
 
 export default function LandingPage() {
@@ -19,6 +16,12 @@ export default function LandingPage() {
 
   // Redirect to editor if user is already authenticated
   useEffect(() => {
+    // In demo mode everyone is "signed in" — stay here so they can
+    // describe their website first
+    if (isDemoMode()) {
+      return;
+    }
+
     // Only attempt redirect once
     if (redirectAttemptedRef.current) {
       return;
@@ -44,9 +47,9 @@ export default function LandingPage() {
     // Store description in sessionStorage
     sessionStorage.setItem('websiteDescription', description);
     console.log('💾 [LandingPage] Stored description:', description);
-    
-    // Navigate to login page
-    router.push('/login');
+
+    // Demo mode goes straight to the editor; otherwise sign in first
+    router.push(isDemoMode() ? '/editor' : '/login');
   };
 
   // Show loading while checking authentication
@@ -61,14 +64,14 @@ export default function LandingPage() {
     );
   }
 
-  // If user is authenticated, show redirecting message
-  if (user) {
+  // If user is authenticated, show redirecting message (never in demo mode —
+  // the demo user still needs to describe their website here)
+  if (user && !isDemoMode()) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
         <div className="text-center">
           <p className="text-gray-600 mb-4">Redirecting to editor...</p>
           <div className="w-8 h-8 border-2 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto"></div>
-          <ManualRedirectButton />
         </div>
       </div>
     );
@@ -173,18 +176,10 @@ export default function LandingPage() {
           </div>
         </div>
 
-        {/* Setup Diagnostic */}
-        <div className="mt-8">
-          <SetupDiagnostic />
-        </div>
-
         {/* Footer */}
         <div className="text-center mt-8 text-sm text-gray-500">
           Powered by AI • Built with Next.js & Tailwind CSS
         </div>
-
-        {/* Debug Panel */}
-        <AuthDebugPanel />
       </div>
     </div>
   );
